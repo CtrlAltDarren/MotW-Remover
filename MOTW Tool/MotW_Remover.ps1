@@ -102,7 +102,7 @@ $browseButton.FlatAppearance.BorderColor = [System.Drawing.Color]::Gray
 $form.Controls.Add($browseButton)
 
 # HELPER: MODERN FLAT BUTTONS
-function Style-Button($btn, $text, $x) {
+function Set-ButtonStyle($btn, $text, $x) {
     $btn.Text = $text
     $btn.Location = New-Object System.Drawing.Point($x, 175)
     $btn.Size = New-Object System.Drawing.Size(210, 36)
@@ -120,15 +120,15 @@ function Style-Button($btn, $text, $x) {
 [int]$startX = 20
 
 $analyseButton = New-Object System.Windows.Forms.Button
-Style-Button $analyseButton "1. Analyse Folder" $startX
+Set-ButtonStyle $analyseButton "1. Analyse Folder" $startX
 $form.Controls.Add($analyseButton)
 
 $scanButton = New-Object System.Windows.Forms.Button
-Style-Button $scanButton "2. Check Files" ($startX + $btnWidth + $gap)
+Set-ButtonStyle $scanButton "2. Check Files" ($startX + $btnWidth + $gap)
 $form.Controls.Add($scanButton)
 
 $fixButton = New-Object System.Windows.Forms.Button
-Style-Button $fixButton "3. Fix Files" ($startX + ($btnWidth + $gap)*2)
+Set-ButtonStyle $fixButton "3. Fix Files" ($startX + ($btnWidth + $gap)*2)
 $form.Controls.Add($fixButton)
 
 # RESULT BOX (Dark Mode Terminal)
@@ -159,8 +159,14 @@ $script:totalFiles = 0
 $script:scanned = 0
 $script:issues = 0
 $script:fixed = 0
+$script:accessIssues = 0
 $script:files = @()
 $script:affectedFiles = @()
+$script:analysisPowerShell = $null
+$script:analysisAsyncResult = $null
+
+$analysisTimer = New-Object System.Windows.Forms.Timer
+$analysisTimer.Interval = 100
 
 # BULLETPROOF OUTPUT FORMATTING
 function Update-Output($a,$s,$f,$msg){
@@ -195,7 +201,43 @@ function Set-ButtonState($btn, $enabled, $highlight = $false) {
     }
 }
 
+function Test-IsFileSystemRoot($path) {
+    try {
+        $resolvedPath = (Resolve-Path -LiteralPath $path -ErrorAction Stop).ProviderPath
+        $rootPath = [System.IO.Path]::GetPathRoot($resolvedPath)
+        $separators = [char[]]@(
+            [System.IO.Path]::DirectorySeparatorChar,
+            [System.IO.Path]::AltDirectorySeparatorChar
+        )
+
+        return $resolvedPath.TrimEnd($separators) -eq $rootPath.TrimEnd($separators)
+    } catch {
+        return $false
+    }
+}
+
 Update-Output "Waiting" "Waiting" "Waiting" "Select or drag & drop a folder to begin."
+
+$pathBox.Add_TextChanged({
+    $script:files = @()
+    $script:affectedFiles = @()
+    $script:totalFolders = 0
+    $script:totalFiles = 0
+    $script:scanned = 0
+    $script:issues = 0
+    $script:fixed = 0
+    $script:accessIssues = 0
+
+    Set-ButtonState $scanButton $false
+    Set-ButtonState $fixButton $false
+
+    $path = $pathBox.Text.Trim()
+    $isValidFolder = -not [string]::IsNullOrWhiteSpace($path) -and
+        (Test-Path -LiteralPath $path -PathType Container) -and
+        -not (Test-IsFileSystemRoot $path)
+
+    Set-ButtonState $analyseButton $isValidFolder
+})
 
 # DRAG & DROP EVENTS
 $form.Add_DragEnter({
@@ -208,7 +250,7 @@ $form.Add_DragDrop({
     $dropped = $_.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop)
     if (Test-Path -LiteralPath $dropped[0] -PathType Container) {
         $pathBox.Text = $dropped[0]
-        if ($pathBox.Text -match '^[A-Za-z]:\\?$') {
+        if (Test-IsFileSystemRoot $pathBox.Text) {
             Set-ButtonState $analyseButton $false
             Update-Output "Blocked" "Waiting" "Waiting" "Root drive scanning is disabled for safety."
         } else {
@@ -227,7 +269,7 @@ $browseButton.Add_Click({
     if ($dlg.ShowDialog() -eq "OK") {
         $pathBox.Text = $dlg.SelectedPath
 
-        if ($pathBox.Text -match '^[A-Za-z]:\\?$') {
+        if (Test-IsFileSystemRoot $pathBox.Text) {
             Set-ButtonState $analyseButton $false
             Update-Output "Blocked" "Waiting" "Waiting" "Root drive scanning is disabled for safety."
         } else {
@@ -239,38 +281,102 @@ $browseButton.Add_Click({
     }
 })
 
+$analysisTimer.Add_Tick({
+    if (-not $script:analysisAsyncResult -or -not $script:analysisAsyncResult.IsCompleted) {
+        return
+    }
+
+    $analysisTimer.Stop()
+
+    try {
+        $results = $script:analysisPowerShell.EndInvoke($script:analysisAsyncResult)
+        $analysisResult = $results | Select-Object -Last 1
+
+        if (-not $analysisResult) {
+            throw "Folder analysis did not return a result."
+        }
+
+        $script:totalFolders = $analysisResult.TotalFolders
+        $script:totalFiles = $analysisResult.TotalFiles
+        $script:accessIssues = $analysisResult.AccessIssues
+
+        if ($analysisResult.TooLarge) {
+            $script:files = @()
+            $errorMsg = "Folder contains more than $script:maxFiles files." + [Environment]::NewLine + "   Please select a more specific sub-directory."
+            Update-Output "Blocked" "Waiting" "Waiting" $errorMsg
+            Set-ButtonState $scanButton $false
+        } else {
+            $script:files = @($analysisResult.Files)
+            Update-Output "Completed" "Ready" "Waiting" "Ready to check files for Zone.Identifier blocks."
+            Set-ButtonState $scanButton $true
+        }
+    } catch {
+        $script:files = @()
+        Update-Output "Failed" "Waiting" "Waiting" "The folder could not be analysed. Please choose another folder and try again."
+        Set-ButtonState $analyseButton $true
+    } finally {
+        if ($script:analysisPowerShell) {
+            $script:analysisPowerShell.Dispose()
+        }
+
+        $script:analysisPowerShell = $null
+        $script:analysisAsyncResult = $null
+        $pathBox.Enabled = $true
+        $browseButton.Enabled = $true
+        $form.AllowDrop = $true
+    }
+})
+
 # ANALYSE ACTION
 $analyseButton.Add_Click({
     Set-ButtonState $analyseButton $false
     $path = $pathBox.Text.Trim()
 
-    if ($path -match '^[A-Za-z]:\\?$') {
+    if (Test-IsFileSystemRoot $path) {
         Update-Output "Blocked" "Waiting" "Waiting" "Please select a folder (not the root drive)"
         return
     }
 
     Update-Output "Processing..." "Waiting" "Waiting" "Counting files in directory tree..."
-    [System.Windows.Forms.Application]::DoEvents()
+    $pathBox.Enabled = $false
+    $browseButton.Enabled = $false
+    $form.AllowDrop = $false
 
-    # Cached list of files (saves disk read time during Scan phase)
-    $script:files = @(Get-ChildItem -LiteralPath $path -Recurse -File -ErrorAction SilentlyContinue)
-    $script:totalFolders = (Get-ChildItem -LiteralPath $path -Recurse -Directory -ErrorAction SilentlyContinue).Count
-    $script:totalFiles = $script:files.Count
+    $script:analysisPowerShell = [System.Management.Automation.PowerShell]::Create()
+    [void]$script:analysisPowerShell.AddScript({
+        param($targetPath, $maxFiles)
 
-    if ($script:totalFiles -gt $script:maxFiles) {
-        # Formatted cleanly for the array
-        $errorMsg = "Folder too large ($script:totalFiles files). Maximum is $script:maxFiles." + [Environment]::NewLine + "   Please select a more specific sub-directory."
-        Update-Output "Blocked" "Waiting" "Waiting" $errorMsg
-        Set-ButtonState $scanButton $false
-    } else {
-        Update-Output "Completed" "Ready" "Waiting" "Ready to check files for Zone.Identifier blocks."
-        Set-ButtonState $scanButton $true
-    }
+        $enumerationErrors = @()
+        $files = @(
+            Get-ChildItem -LiteralPath $targetPath -Recurse -File -ErrorAction SilentlyContinue -ErrorVariable enumerationErrors |
+                Select-Object -First ($maxFiles + 1)
+        )
+        $tooLarge = $files.Count -gt $maxFiles
+        $totalFolders = 0
+
+        if (-not $tooLarge) {
+            $totalFolders = (Get-ChildItem -LiteralPath $targetPath -Recurse -Directory -ErrorAction SilentlyContinue -ErrorVariable +enumerationErrors).Count
+        }
+
+        [PSCustomObject]@{
+            Files = $files
+            TotalFiles = $files.Count
+            TotalFolders = $totalFolders
+            AccessIssues = $enumerationErrors.Count
+            TooLarge = $tooLarge
+        }
+    }).AddArgument($path).AddArgument($script:maxFiles)
+
+    $script:analysisAsyncResult = $script:analysisPowerShell.BeginInvoke()
+    $analysisTimer.Start()
 })
 
 # SCAN ACTION
 $scanButton.Add_Click({
     Set-ButtonState $scanButton $false
+    $pathBox.Enabled = $false
+    $browseButton.Enabled = $false
+    $form.AllowDrop = $false
     $script:scanned = $script:files.Count
 
     $progressBar.Visible = $true
@@ -302,17 +408,26 @@ $scanButton.Add_Click({
     $progressBar.Visible = $false
 
     if ($script:issues -gt 0) {
-        Update-Output "Completed" "Found $script:issues blocked files" "Ready" "Click '3. Fix Files' to remove blocks."
+        $message = if ($script:accessIssues -gt 0) { "Click '3. Fix Files' to remove blocks. Some items could not be accessed." } else { "Click '3. Fix Files' to remove blocks." }
+        Update-Output "Completed" "Found $script:issues blocked files" "Ready" $message
         Set-ButtonState $fixButton $true $true # Highlight button green
     } else {
-        Update-Output "Completed" "Clear ($script:scanned files)" "Not Required" "No blocked files found. No action required."
+        $message = if ($script:accessIssues -gt 0) { "No blocked files found in accessible items. Some items could not be accessed." } else { "No blocked files found. No action required." }
+        Update-Output "Completed" "Clear ($script:scanned files)" "Not Required" $message
         Set-ButtonState $analyseButton $true
     }
+
+    $pathBox.Enabled = $true
+    $browseButton.Enabled = $true
+    $form.AllowDrop = $true
 })
 
 # FIX ACTION
 $fixButton.Add_Click({
     Set-ButtonState $fixButton $false
+    $pathBox.Enabled = $false
+    $browseButton.Enabled = $false
+    $form.AllowDrop = $false
     $progressBar.Visible = $true
     $progressBar.Maximum = [Math]::Max($script:affectedFiles.Count,1)
     $progressBar.Value = 0
@@ -323,7 +438,7 @@ $fixButton.Add_Click({
     foreach ($file in $script:affectedFiles) {
         $count++
         try {
-            Unblock-File -LiteralPath $file.FullName -ErrorAction SilentlyContinue
+            Unblock-File -LiteralPath $file.FullName -ErrorAction Stop
             $script:fixed++
         } catch {}
 
@@ -337,8 +452,22 @@ $fixButton.Add_Click({
     Start-Sleep -Milliseconds 300
     $progressBar.Visible = $false
 
-    Update-Output "Completed" "Completed" "$script:fixed files fixed" "Success! All affected files have been unblocked."
+    Update-Output "Completed" "Completed" "$script:fixed of $($script:affectedFiles.Count) files fixed" "Fix operation completed."
     Set-ButtonState $analyseButton $true
+    $pathBox.Enabled = $true
+    $browseButton.Enabled = $true
+    $form.AllowDrop = $true
+})
+
+$form.Add_FormClosing({
+    $analysisTimer.Stop()
+
+    if ($script:analysisPowerShell) {
+        $script:analysisPowerShell.Stop()
+        $script:analysisPowerShell.Dispose()
+        $script:analysisPowerShell = $null
+        $script:analysisAsyncResult = $null
+    }
 })
 
 [void]$form.ShowDialog()
