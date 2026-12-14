@@ -1,6 +1,15 @@
 @echo off
 title MotW Remover Launcher
 cd /d "%~dp0"
+set "PowerShellExe=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+
+if not exist "%PowerShellExe%" (
+    echo.
+    echo The required Windows PowerShell host could not be found.
+    echo.
+    pause
+    exit /b 1
+)
 
 echo.
 echo ==========================================
@@ -12,7 +21,7 @@ echo Please wait.
 echo.
 
 :: Launch the PowerShell script and keep the window open for output
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0MotW_Remover.ps1"
+"%PowerShellExe%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0MotW_Remover.ps1"
 
 IF %ERRORLEVEL% NEQ 0 (
     echo.
