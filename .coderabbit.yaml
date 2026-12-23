@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# If CodeRabbit skips automatic review, comment @coderabbitai full review on the PR.
+language: en-AU
+inheritance: true
+tone_instructions: >-
+  Prioritise concrete safety, correctness and performance issues. Explain the
+  user impact and suggest a small fix or regression test. Skip style-only
+  comments and avoid repeating secrets or personal paths.
+
+reviews:
+  profile: chill
+  auto_approvals:
+    enabled: false
+  auto_review:
+    enabled: true
+    drafts: false
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  review_status: true
+  in_progress_fortune: false
+  poem: false
+
+  path_instructions:
+    - path: "MotWRemover/Engine.ps1"
+      instructions: |
+        Check literal paths, linked ancestors, junctions, scan limits and files
+        replaced after review. Only confirmed, unchanged targets should lose
+        Zone.Identifier. Check that -WhatIf writes nothing and -AuditOnly never
+        unblocks files. Check requested logs for overwrite, partial failures,
+        CSV formula injection and disclosure of credentials or URL parameters.
+    - path: "MotWRemover/Desktop.ps1"
+      instructions: |
+        Check WPF selection and confirmation on every input path. Look for stale
+        selections after changing folders, a failed scan or cancellation. Keep
+        high-risk files unchecked by default. Flag UI freezes on large scans,
+        misleading success messages and errors conveyed by colour alone.
+    - path: "MotWRemover/*.ps*1"
+      instructions: |
+        Check Windows PowerShell 5.1 and PowerShell 7 on Windows for incompatible
+        syntax, APIs, encoding or module exports. Treat file metadata as untrusted.
+    - path: "MotW-Remover.ps1"
+      instructions: |
+        This script is generated. Report shared defects once against the module
+        source. Check for drift and entry-point problems including switch forwarding.
+        Suggest generator fixes in build/Build-StandaloneScript.ps1.
+    - path: "build/*.ps1"
+      instructions: |
+        Check that packaging uses the verified sources, versions agree, standalone
+        drift fails validation and release hashes cover the distributed bytes.
+    - path: "tests/*.ps1"
+      instructions: |
+        Look for missing failure, cancellation and boundary tests. Use disposable
+        NTFS fixtures. Flag tests that touch personal files, silently skip checks
+        or miss unexpected changes to file contents or zone streams.
+    - path: ".github/workflows/*.yml"
+      instructions: |
+        Check full commit pins for external actions, minimal job permissions and
+        safe handling of pull request input. Ensure untrusted code cannot access
+        publishing secrets. Check that tests, attestations and release assets
+        refer to the same revision.
