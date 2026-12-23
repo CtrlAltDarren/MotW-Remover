@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF preview blocked in Windows 11 File Explorer | MotW Remover</title>
+<meta name="description" content="Check why File Explorer blocks a downloaded PDF, review its source and tell a Mark of the Web warning from a missing PDF preview handler.">
+<link rel="canonical" href="https://ctrlaltdarren.github.io/MotW-Remover/windows-11-preview-pane.html">
+<link rel="icon" type="image/svg+xml" href="shield.svg">
+<meta name="theme-color" content="#075bc7">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MotW Remover">
+<meta property="og:title" content="PDF preview blocked in Windows 11 File Explorer | MotW Remover">
+<meta property="og:description" content="Check why File Explorer blocks a downloaded PDF, review its source and tell a Mark of the Web warning from a missing PDF preview handler.">
+<meta property="og:url" content="https://ctrlaltdarren.github.io/MotW-Remover/windows-11-preview-pane.html">
+<meta property="og:image" content="https://ctrlaltdarren.github.io/MotW-Remover/scan-results.png">
+<meta property="og:image:alt" content="MotW Remover showing three documents selected and an archive and installer left protected">
+<meta property="og:image:width" content="2240">
+<meta property="og:image:height" content="1476">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PDF preview blocked in Windows 11 File Explorer | MotW Remover">
+<meta name="twitter:description" content="Check why File Explorer blocks a downloaded PDF, review its source and tell a Mark of the Web warning from a missing PDF preview handler.">
+<meta name="twitter:image" content="https://ctrlaltdarren.github.io/MotW-Remover/scan-results.png">
+<link rel="stylesheet" href="site.css">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "name": "PDF preview blocked in Windows 11 File Explorer | MotW Remover",
+      "headline": "PDF preview blocked in Windows 11 File Explorer | MotW Remover",
+      "url": "https://ctrlaltdarren.github.io/MotW-Remover/windows-11-preview-pane.html",
+      "description": "Check why File Explorer blocks a downloaded PDF, review its source and tell a Mark of the Web warning from a missing PDF preview handler.",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Person",
+        "name": "CtrlAltDarren",
+        "url": "https://github.com/CtrlAltDarren"
+      },
+      "image": "https://ctrlaltdarren.github.io/MotW-Remover/scan-results.png"
+    }
+  ]
+}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><nav class="wrap" aria-label="Main">
+ <a class="brand" href="./"><img src="shield.svg" alt="" width="35" height="39">MotW Remover</a>
+ <button id="menu" aria-expanded="false" aria-controls="navLinks" aria-label="Menu"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ <div id="navLinks">
+  <a href="./#install">Installation</a><a href="./#guides">Guides</a><a href="./#faq">FAQ</a>
+  <a class="github" href="https://github.com/CtrlAltDarren/MotW-Remover"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21.6v-3.9c-3.7 1.1-3.7-1.8-5.2-2.3M15 21.6v-3.9a3.3 3.3 0 0 0-1-2.6c3.1-.3 6.3-1.5 6.3-6.9a5.4 5.4 0 0 0-1.5-3.7 5.1 5.1 0 0 0-.2-3.7A11 11 0 0 0 15 2.2a14 14 0 0 0-6 0A10 10 0 0 0 5.4.8a5.2 5.2 0 0 0-.2 3.7 5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.3 6.9a3 3 0 0 0-1 2.6"/></svg> GitHub <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+ </div>
+</nav></header>
+<main id="main">
+<article class="wrap article">
+ <a class="read" href="./#guides"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> All guides</a>
+ <h1>Why File Explorer blocks PDF previews</h1>
+ <p class="lead">If local PDFs preview normally but a downloaded PDF shows a security warning, check where the file came from before changing anything.</p>
+ <h2>Check the message in the Preview pane</h2>
+ <p>In File Explorer, press <strong>Alt + P</strong> to toggle the Preview pane. Select the PDF once. If the message says that the file could harm your computer, Windows may be restricting the preview because the file came from the internet.</p>
+ <p>Starting with the October 2025 Windows security updates, this restriction can apply to downloads carrying Mark of the Web and to files on a share classified in the Internet zone.</p>
+ <h2>Check one trusted PDF</h2>
+ <ol>
+  <li>Confirm you expected the document and verify the sender or download site. If you are unsure, leave the file blocked.</li>
+  <li>Right-click the local PDF and choose <strong>Properties</strong>. Look for the security message near the bottom of the <strong>General</strong> tab.</li>
+  <li>For a verified file, select <strong>Unblock</strong> if available, then <strong>Apply</strong> and <strong>OK</strong>. Select the PDF again. The change can take effect at the next sign-in.</li>
+ </ol>
+ <aside><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.5 5v6c0 5 3 8 8.5 11 5.5-3 8.5-6 8.5-11V5zM8 12l3 3 5-6"/></svg><p>Removing the mark reduces Windows protections for that file. A successful preview tells you nothing about the safety of its contents.</p></aside>
+ <h2>What if there’s no Unblock option?</h2>
+ <p>Try a trusted PDF you created locally. If that also fails to preview, check whether your PDF reader provides a File Explorer preview handler. For a network share, ask IT how Windows classifies the location.</p>
+ <p>For several downloads, use MotW Remover to scan the local folder and review marked files individually. A scan leaves every file unchanged.</p>
+ <p><a href="https://support.microsoft.com/en-us/servicing/os/windows/docs/2025/10/file-explorer-automatically-disables-the-preview-feature-for-files-downloaded-from-the-internet">Microsoft’s explanation of File Explorer preview restrictions</a></p>
+ <a href="./#install" class="btn"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9-1h7"/></svg> Get MotW Remover</a>
+ <h2>Related guides</h2>
+ <a class="guide" href="unblock-files-powershell.html">
+ <span class="guideIcon"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9-1h7"/></svg></span><span><b>How to review and unblock multiple files</b><span>List marked downloads, export a CSV and preview changes before you confirm.</span></span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a class="guide" href="office-protected-view.html">
+ <span class="guideIcon"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H5v20h14V7zM14 2v6h5M9 12h6m-6 5h6"/></svg></span><span><b>Why Office opens files in Protected View</b><span>Identify whether a download, file location or Office policy triggered the warning.</span></span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</article>
+</main>
+<footer><div class="wrap"><a class="brand" href="./"><img src="shield.svg" alt="" width="35" height="39">MotW Remover</a><span>By <a href="https://github.com/CtrlAltDarren">CtrlAltDarren</a></span>
+ <a href="https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0">Release notes</a><a href="https://github.com/CtrlAltDarren/MotW-Remover/blob/main/LICENSE">MIT licence</a><a href="https://github.com/CtrlAltDarren/MotW-Remover/security/policy">Security</a><a href="https://github.com/CtrlAltDarren/MotW-Remover/issues">Report an issue</a>
+</div></footer>
+</body>
+</html>
