@@ -1,0 +1,16 @@
+name: Bug report
+description: Report a reproducible issue without sharing downloaded files or signed URLs.
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Windows, PowerShell and MotW Remover versions
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps, expected behaviour and actual result
+      description: Use fictional paths and names. Report security issues privately.
+    validations:
+      required: true

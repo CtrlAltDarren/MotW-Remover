@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ctrlaltdarren.github.io/MotW-Remover/sitemap.xml
