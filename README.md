@@ -3,6 +3,8 @@
 [![CI & Security](https://github.com/CtrlAltDarren/MotW-Remover/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDarren/MotW-Remover/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/CtrlAltDarren/MotW-Remover/badge)](https://scorecard.dev/viewer/?uri=github.com/CtrlAltDarren/MotW-Remover)
 [![GitHub Release](https://img.shields.io/github/v/release/CtrlAltDarren/MotW-Remover)](https://github.com/CtrlAltDarren/MotW-Remover/releases/latest)
+[![PowerShell Gallery version](https://img.shields.io/powershellgallery/v/MotWRemover)](https://www.powershellgallery.com/packages/MotWRemover)
+[![PowerShell Gallery downloads](https://img.shields.io/powershellgallery/dt/MotWRemover)](https://www.powershellgallery.com/packages/MotWRemover)
 ![PowerShell 5.1 | 7+](https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-075eb7)
 ![Platform Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-075eb7)
 [![MIT License](https://img.shields.io/github/license/CtrlAltDarren/MotW-Remover)](LICENSE)
@@ -16,10 +18,21 @@ Review and bulk unblock **trusted PDF and Office downloads** when Mark of the We
 Use Windows 10 or 11 with NTFS and Windows PowerShell 5.1 or PowerShell 7. No administrator access is needed.
 
 1. Open **Start**, type **Windows PowerShell** and press **Enter**.
-2. On the [v2.0.0 release page](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0), select **Show startup commands**. Review the commands and click the **Copy** icon.
-3. Paste into PowerShell with **Ctrl + V** and press **Enter**. The commands download the app, verify it and open the review window.
+2. Install [MotW Remover from PowerShell Gallery](https://www.powershellgallery.com/packages/MotWRemover/2.0.0) once. Copy this line into PowerShell and press **Enter**.
 
-For a permanent copy, expand **Manual downloads and verification** on the release page. After opening that copy, select **Add Desktop Shortcut** and keep the downloaded script or extracted folder in place. If your organisation blocks scripts, ask your IT team for help.
+   ```powershell
+   Install-Module -Name MotWRemover -Repository PSGallery -Scope CurrentUser
+   ```
+
+3. Once installation finishes, open the app with this command.
+
+   ```powershell
+   Start-MotWRemover
+   ```
+
+**Next time**, just run `Start-MotWRemover` in the same PowerShell edition or select **Add Desktop Shortcut** in the app.
+
+Prefer a ZIP or standalone script? See [manual downloads and verification](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0). If your organisation blocks scripts, ask your IT team for help.
 
 ## Review files
 

@@ -165,12 +165,19 @@
  <div class="wrap split">
   <div>
    <h2>Get MotW Remover</h2>
-   <p>Use Windows PowerShell 5.1 or PowerShell 7 on Windows with NTFS. Choose the quick start to try the app or keep a local copy for regular use.</p>
-   <p class="release">Version 2.0.0 is available on <a href="https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0">GitHub Releases</a>. PowerShell Gallery publication is pending.</p>
+   <p>Use Windows PowerShell 5.1 or PowerShell 7 on Windows 10 or 11 with NTFS. No administrator access is needed.</p>
+   <p class="release">Get version 2.0.0 from <a href="https://www.powershellgallery.com/packages/MotWRemover/2.0.0">PowerShell Gallery</a> or <a href="https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0">GitHub Releases</a>.</p>
    <aside><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.5 5v6c0 5 3 8 8.5 11 5.5-3 8.5-6 8.5-11V5zM8 12l3 3 5-6"/></svg><p><strong>Check every selected file.</strong> Unblocking reduces Windows protections. The app checks metadata and cannot detect malware.</p></aside>
   </div>
   <div class="choices">
-   <details open id="quick"><summary>PowerShell quick start</summary>
+   <details open id="quick"><summary>Install from PowerShell Gallery</summary>
+    <p>Open <strong>Start</strong>, type <strong>Windows PowerShell</strong> and press <strong>Enter</strong>. Copy the first command into PowerShell and press <strong>Enter</strong> to install the app for your account.</p>
+    <div class="code"><div class="bar"><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9-1h7"/></svg>1. Install once</span><button type="button" class="copy"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 15V5a2 2 0 0 1 2-2h9"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>Install-Module -Name MotWRemover -Repository PSGallery -Scope CurrentUser</code></pre></div>
+    <p>When installation finishes, run this command to open the app.</p>
+    <div class="code"><div class="bar"><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9-1h7"/></svg>2. Open the app</span><button type="button" class="copy"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 15V5a2 2 0 0 1 2-2h9"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>Start-MotWRemover</code></pre></div>
+    <p>Next time, use just the second command in the same PowerShell edition. For one-click access, select <strong>Add Desktop Shortcut</strong> in the app.</p>
+   </details>
+   <details id="github"><summary>Try it from GitHub without installing</summary>
     <p>Read the commands, then copy the full block into PowerShell if your organisation permits it. This downloads the release ZIP, verifies its SHA-256 hash and opens the desktop app from a temporary folder.</p>
     <div class="code"><div class="bar"><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9-1h7"/></svg>PowerShell</span><button type="button" class="copy"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 15V5a2 2 0 0 1 2-2h9"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>$url = 'https://github.com/CtrlAltDarren/MotW-Remover/releases/download/v2.0.0/MotWRemover-v2.0.0-Module.zip'
 $expected = 'SHA256:5f04dbe689f632a04d8eb1f649aec034fb7579a5775f72a559cafc38b8a3d090'
