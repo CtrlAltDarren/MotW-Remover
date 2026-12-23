@@ -65,7 +65,13 @@ jobs:
           if ($LASTEXITCODE) { throw 'Cannot check releases' }
           if ($env:TAG -notin $existing.tagName) {
             $files = (Get-ChildItem -LiteralPath dist -File).FullName
-            gh release create $env:TAG @files --target $env:GITHUB_SHA --title "MotW Remover $env:TAG" --notes-file build/ReleaseNotes.md
+            $zip = Join-Path dist "MotWRemover-$env:TAG-Module.zip"
+            $digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            $template = Get-Content -LiteralPath build/ReleaseNotes.md -Raw
+            $notes = $template.Replace('{{VERSION}}', $env:TAG.Substring(1)).Replace('{{ZIP_SHA256}}', $digest)
+            $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+            Set-Content -LiteralPath $notesFile -Value $notes -Encoding utf8
+            gh release create $env:TAG @files --target $env:GITHUB_SHA --title "MotW Remover $env:TAG" --notes-file $notesFile
             if ($LASTEXITCODE) { throw 'GitHub release failed' }
           }
   gallery:

@@ -3,8 +3,6 @@
 [![CI & Security](https://github.com/CtrlAltDarren/MotW-Remover/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDarren/MotW-Remover/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/CtrlAltDarren/MotW-Remover/badge)](https://scorecard.dev/viewer/?uri=github.com/CtrlAltDarren/MotW-Remover)
 [![GitHub Release](https://img.shields.io/github/v/release/CtrlAltDarren/MotW-Remover)](https://github.com/CtrlAltDarren/MotW-Remover/releases/latest)
-[![PSGallery Version](https://img.shields.io/powershellgallery/v/MotWRemover)](https://www.powershellgallery.com/packages/MotWRemover)
-[![PSGallery Downloads](https://img.shields.io/powershellgallery/dt/MotWRemover)](https://www.powershellgallery.com/packages/MotWRemover)
 ![PowerShell 5.1 | 7+](https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-075eb7)
 ![Platform Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-075eb7)
 [![MIT License](https://img.shields.io/github/license/CtrlAltDarren/MotW-Remover)](LICENSE)
@@ -15,23 +13,22 @@ Review and bulk unblock **trusted PDF and Office downloads** when Mark of the We
 
 ## Install and open
 
-Run in Windows PowerShell 5.1 or PowerShell 7 on Windows with NTFS. No elevation is required. Use an account with access to the target files.
+**PowerShell Gallery** — `MotWRemover` 2.0.0 is pending publication. The module is available now from the [verified GitHub release](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0). Use Windows PowerShell 5.1 or PowerShell 7 on Windows 10 or 11 with NTFS.
+
+### Open the app now
+
+[Open the PowerShell quick start](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0#start-the-desktop-app-now) and copy the first block into PowerShell. It downloads the module ZIP, verifies its SHA-256 hash and opens the desktop app. No elevation or GitHub CLI is required. Use the app only where local script policy permits it.
+
+### Keep a local copy
+
+Download the **module ZIP** from [Assets](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0). Verify it using the release instructions, then extract it to a permanent folder. Open PowerShell **in the folder containing the extracted `MotWRemover` directory** and run the following commands.
 
 ```powershell
-Install-Module -Name MotWRemover -Scope CurrentUser -Repository PSGallery
+Import-Module .\MotWRemover\MotWRemover.psd1 -ErrorAction Stop
 Start-MotWRemover
 ```
 
-Alternatively, download [MotW-Remover.ps1 from GitHub Releases](https://github.com/CtrlAltDarren/MotW-Remover/releases/latest), verify it with GitHub CLI and compare the SHA-256 hash with the matching line in the verified checksums file.
-
-```powershell
-gh attestation verify .\MotW-Remover.ps1 --owner CtrlAltDarren
-gh attestation verify .\SHA256SUMS.txt --repo CtrlAltDarren/MotW-Remover
-Get-FileHash -LiteralPath .\MotW-Remover.ps1 -Algorithm SHA256
-Get-Content -LiteralPath .\SHA256SUMS.txt
-```
-
-Run `.\MotW-Remover.ps1` from PowerShell if your organisation permits it. For offline module use, verify the module ZIP in the same way, extract it, then run `Import-Module .\MotWRemover\MotWRemover.psd1`. The v1 batch launcher is retired.
+For the single-file version, verify `MotW-Remover.ps1` and run `.\MotW-Remover.ps1` from its folder. The [release notes](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0) include optional GitHub CLI provenance checks and the installation commands for when Gallery publication completes.
 
 ## Review files
 
