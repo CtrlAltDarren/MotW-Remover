@@ -2,7 +2,7 @@
 
 Review downloaded files on Windows 10 or 11. Only unblock files you trust. Removing Mark of the Web reduces Windows protections.
 
-**PowerShell Gallery** — Publication of `MotWRemover` {{VERSION}} is pending. Use the PowerShell module from this release until the [Gallery listing](https://www.powershellgallery.com/packages?q=MotWRemover) is available.
+**PowerShell Gallery** — Check for `MotWRemover` {{VERSION}} in the [Gallery](https://www.powershellgallery.com/packages?q=MotWRemover) before using the Gallery instructions below. The PowerShell quick start works independently of Gallery publication.
 
 ### Start the desktop app now
 

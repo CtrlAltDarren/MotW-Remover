@@ -17,7 +17,7 @@ Review and bulk unblock **trusted PDF and Office downloads** when Mark of the We
 
 ### Open the app now
 
-[Open the PowerShell quick start](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0#start-the-desktop-app-now) and copy the first block into PowerShell. It downloads the module ZIP, verifies its SHA-256 hash and opens the desktop app. No elevation or GitHub CLI is required. Use the app only where local script policy permits it.
+[Open the PowerShell quick start](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0) and copy the first block into PowerShell. It downloads the module ZIP, verifies its SHA-256 hash and opens the desktop app. No elevation or GitHub CLI is required. Use the app only where local script policy permits it.
 
 ### Keep a local copy
 
