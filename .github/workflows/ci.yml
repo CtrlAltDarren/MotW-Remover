@@ -15,6 +15,8 @@ jobs:
   windows:
     name: Windows (${{ matrix.shell }})
     runs-on: windows-latest
+    env:
+      EXPECTED_TAG: ${{ inputs.tag }}
     strategy:
       fail-fast: false
       matrix:
@@ -29,10 +31,15 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP modules
           New-Item -ItemType Directory -Path $dir | Out-Null
           Save-Module Pester -RequiredVersion 5.7.1 -Repository PSGallery -Path $dir -Force
-      - name: Verify version, bundle, Pester and live NTFS streams
-        shell: ${{ matrix.shell }}
-        env:
-          EXPECTED_TAG: ${{ inputs.tag }}
+      - name: Verify bundle, Pester and NTFS on Windows PowerShell 5.1
+        if: matrix.shell == 'powershell'
+        shell: powershell
+        run: |
+          $env:PSModulePath = "$env:RUNNER_TEMP\modules;$env:PSModulePath"
+          ./build/Test-Release.ps1 -Tag $env:EXPECTED_TAG
+      - name: Verify bundle, Pester and NTFS on PowerShell 7
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
         run: |
           $env:PSModulePath = "$env:RUNNER_TEMP\modules;$env:PSModulePath"
           ./build/Test-Release.ps1 -Tag $env:EXPECTED_TAG
