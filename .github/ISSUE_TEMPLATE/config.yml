@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/CtrlAltDarren/MotW-Remover/security/advisories/new
+    about: Send a private report to the maintainer. Keep vulnerability details out of public issues.

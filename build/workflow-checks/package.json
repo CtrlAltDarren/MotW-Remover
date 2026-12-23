@@ -1,0 +1,11 @@
+{
+  "name": "motw-workflow-checks",
+  "private": true,
+  "scripts": {
+    "test": "node --test check.test.cjs",
+    "check": "node check.cjs"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}

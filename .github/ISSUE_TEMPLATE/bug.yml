@@ -1,6 +1,11 @@
 name: Bug report
 description: Report a reproducible issue without sharing downloaded files or signed URLs.
 body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. Use fictional examples and omit private paths, URLs and audit logs.
+        [Report a security vulnerability privately](https://github.com/CtrlAltDarren/MotW-Remover/security/advisories/new).
   - type: input
     id: versions
     attributes:

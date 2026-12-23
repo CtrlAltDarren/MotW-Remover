@@ -1,13 +1,24 @@
 ## Open MotW Remover on Windows 10 or 11
 
-The steps below download and check the app for you. You can skip **Assets**.
+1. Open **Windows PowerShell** or **PowerShell 7**.
+2. Install this version from [PowerShell Gallery](https://www.powershellgallery.com/packages/MotWRemover/{{VERSION}}) for your account.
 
-1. Open **Start**, type **Windows PowerShell** and press **Enter**.
-2. Select **Show startup commands** below. Review the commands, then click the **Copy** icon in the top right of the box.
-3. In PowerShell, press **Ctrl + V**, then **Enter**. MotW Remover will open in its own window.
+   ```powershell
+   Install-Module -Name MotWRemover -RequiredVersion {{VERSION}} -Repository PSGallery -Scope CurrentUser
+   ```
+
+3. Open the app. If you previously loaded another version, open a new window of the same PowerShell edition first.
+
+   ```powershell
+   Start-MotWRemover
+   ```
+
+Next time, use just the second command. If the Gallery package is still being published, use the verified ZIP below.
+
+[What changed in v{{VERSION}}](https://github.com/CtrlAltDarren/MotW-Remover/blob/v{{VERSION}}/CHANGELOG.md)
 
 <details>
-<summary><strong>Show startup commands</strong></summary>
+<summary>Open the verified ZIP without installing the module</summary>
 
 These commands download v{{VERSION}} to a temporary folder, check the download and open the app. No administrator access is needed.
 

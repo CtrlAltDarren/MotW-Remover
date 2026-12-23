@@ -18,7 +18,7 @@ Review and bulk unblock **trusted PDF and Office downloads** when Mark of the We
 Use Windows 10 or 11 with NTFS and Windows PowerShell 5.1 or PowerShell 7. No administrator access is needed.
 
 1. Open **Start**, type **Windows PowerShell** and press **Enter**.
-2. Install [MotW Remover from PowerShell Gallery](https://www.powershellgallery.com/packages/MotWRemover/2.0.0) once. Copy this line into PowerShell and press **Enter**.
+2. Install [MotW Remover from PowerShell Gallery](https://www.powershellgallery.com/packages/MotWRemover) once. Copy this line into PowerShell and press **Enter**.
 
    ```powershell
    Install-Module -Name MotWRemover -Repository PSGallery -Scope CurrentUser
@@ -32,7 +32,7 @@ Use Windows 10 or 11 with NTFS and Windows PowerShell 5.1 or PowerShell 7. No ad
 
 **Next time**, just run `Start-MotWRemover` in the same PowerShell edition or select **Add Desktop Shortcut** in the app.
 
-Prefer a ZIP or standalone script? See [manual downloads and verification](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0). If your organisation blocks scripts, ask your IT team for help.
+Prefer a ZIP or standalone script? See [manual downloads and verification](https://github.com/CtrlAltDarren/MotW-Remover/releases/latest). If your organisation blocks scripts, ask your IT team for help.
 
 ## Review files
 
@@ -44,11 +44,15 @@ Prefer a ZIP or standalone script? See [manual downloads and verification](https
 
 | Review label | Default | File types |
 | --- | --- | --- |
-| Safe Document / Media | Selected | PDF, DOCX, XLSX, PPTX, PNG, JPG, JPEG, TXT, CSV |
+| Standard document / media | Selected | PDF, DOCX, XLSX, PPTX, PNG, JPG, JPEG, TXT, CSV |
 | Archive (Caution) | Unchecked | ZIP, 7Z, RAR, CAB. Extracted files may lose internet warnings. |
 | High-Risk (Protected) | Unchecked | Programs, scripts, installers, shortcuts, disk images, compiled help, macro-enabled documents, misleading double extensions and unknown types |
 
-Protected files require separate confirmation. Turning protection back on clears protected selections. The examples use fictional paths and sources.
+A standard file type does not prove a file is safe. Protected files require separate confirmation. Turning protection back on clears protected selections. Cancelling the final confirmation leaves all marks in place. The examples use fictional paths and sources.
+
+**File checks in v2.0.1**
+
+The desktop app records the Windows volume and file ID during review. After confirmation it checks the path, identity, file size, modification time, file category, zone ID and source domain again. If a file moved, disappeared, was replaced or cannot be verified, leave it marked and scan again. Files with multiple hard links cannot be selected. Continue to avoid folders other people can modify.
 
 <details><summary>Warning</summary>
 
@@ -81,9 +85,24 @@ Install-MotWShortcut -WhatIf
 ```
 
 - `Get-MotWFile` lists marked files. `Unblock-MotWFile` prompts by default and skips archives and high-risk files unless explicitly included with `-IncludeHighRisk`. Use `-WhatIf` first. The standalone `-Cli` mode uses the same controls. `-AuditOnly` takes precedence over unblocking.
-- `Start-MotWRemover` opens the GUI. `Install-MotWShortcut` or the standalone `-CreateShortcut` creates a per-user shortcut. Keep the script or module at its original path. Optional `banner.jpg` or `logo.jpg` beside it replaces the shield.
-- The default limit is 2,000 files across the selection. `-MaxFiles` changes it. Root drives, UNC share roots, Windows, Program Files, ProgramData and bare profile roots are protected. Linked items may be skipped, including some cloud-backed files. Access errors can stop a scan. Avoid folders that others can change while you review them.
-- Use a new `.csv` path for each log. Logs contain UTC timestamps, full local paths, types, risk labels, zone IDs, source domains, sizes and results. Keep logs private. Raw URLs, query strings and fragments are omitted. In the GUI, `-LogPath` records the first completed scan. Export again for final results.
+- `Start-MotWRemover` opens the GUI. `Install-MotWShortcut` or the standalone `-CreateShortcut` creates a per-user shortcut with the blue shield icon. Repeat the command to refresh the icon for the same installation. Keep the script or module at its original path and the icon in `%LOCALAPPDATA%\MotWRemover`. Optional `banner.jpg` or `logo.jpg` beside the app replaces the header artwork only.
+- The default limit is 2,000 files across the selection. `-MaxFiles` changes it. Root drives, UNC share roots, Windows, Program Files, ProgramData and bare profile roots are protected. Avoid folders that others can change while you review them.
+- Desktop and Documents work when redirected to OneDrive. The scan checks locally available files and reports skipped online-only items. To include one, make it available on this device in File Explorer, wait for it to download, then scan again.
+- Symbolic links, junctions and unverified reparse points stay protected. The scan reports unreadable files it skips inside a folder. Access errors on a selected file or folder can still stop a scan.
+- Use a new `.csv` path for each log. Logs contain UTC timestamps, full local paths, types, risk labels, zone IDs, source domains, sizes and results. Keep logs private. Raw URLs, query strings and fragments are omitted. In the GUI, `-LogPath` records the first completed scan. Use **Export CSV Log** again for final results. Version 2.0.1 labels each row with a `ReportType` of `Scan` or `Action`.
+
+### Saving action results in v2.0.1
+
+The 2.0.0 command can change files before discovering that a requested CSV cannot be saved. Version 2.0.1 opens a new CSV and writes its header before the first change. It flushes each outcome before continuing. If a write fails, processing stops and the command flags the returned rows with `LogIncomplete`. Already completed changes remain in effect. Save the results to another new file and rescan before trying again. A preview with `-WhatIf` creates no log. If you import CSV logs, read the columns by name to accommodate the new `ReportType` column.
+
+```powershell
+# Use only a file you have reviewed and trust. Keep the results in this session.
+$results = Unblock-MotWFile -Path "$HOME\Downloads\Report.pdf" -LogPath .\actions.csv
+if ($results.LogIncomplete -contains $true) {
+    $results | Select-Object ReportType,Path,Extension,Risk,ZoneId,SourceDomain,Bytes,Status |
+        Export-Csv -LiteralPath .\recovered.csv -Encoding UTF8 -NoClobber -NoTypeInformation
+}
+```
 
 ## FAQ
 

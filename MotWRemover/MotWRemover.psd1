@@ -1,6 +1,6 @@
 @{
     RootModule = 'MotWRemover.psm1'
-    ModuleVersion = '2.0.0'
+    ModuleVersion = '2.0.1'
     GUID = '8190cb26-dd8d-4ed9-ae55-e77b973b65e3'
     Author = 'CtrlAltDarren'
     CompanyName = 'CtrlAltDarren'

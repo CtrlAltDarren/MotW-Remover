@@ -2,3 +2,22 @@
 /tools/
 *.sarif
 TestResults*.xml
+
+# Local configuration and developer tools
+.env
+.env.*
+!.env.example
+!.env.sample
+/build/workflow-checks/node_modules/
+.DS_Store
+Thumbs.db
+Desktop.ini
+desktop.ini
+
+# Private audit reports from the app and README examples
+/MotW-*-????????-??????.csv
+/review.csv
+/inventory.csv
+/actions.csv
+/recovered.csv
+/audit.csv
