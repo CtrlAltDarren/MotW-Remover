@@ -10,6 +10,88 @@ function Get-MotWBinary {
     $exe
 }
 
+function Get-MotWIcon {
+    # Same geometry and colours as docs/shield.svg. Keep the standalone app self-contained.
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
+    $icon = [Windows.Markup.XamlReader]::Parse(@"
+<DrawingImage xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+ <DrawingImage.Drawing>
+  <DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M-2,0 H42 V44 H-2 Z"/>
+   <GeometryDrawing Geometry="M20,1 L38,7 V19 C38,30 30,38 20,43 C10,38 2,30 2,19 V7 Z">
+    <GeometryDrawing.Brush>
+     <LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1">
+      <GradientStop Color="#179AFF" Offset="0"/>
+      <GradientStop Color="#0744C1" Offset="1"/>
+     </LinearGradientBrush>
+    </GeometryDrawing.Brush>
+   </GeometryDrawing>
+   <GeometryDrawing Brush="#7A0A43BD" Geometry="M20,1 L38,7 V19 C38,30 30,38 20,43 Z"/>
+   <GeometryDrawing Geometry="M11,21 L17,27 L29,14">
+    <GeometryDrawing.Pen>
+     <Pen Brush="White" Thickness="3.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/>
+    </GeometryDrawing.Pen>
+   </GeometryDrawing>
+  </DrawingGroup>
+ </DrawingImage.Drawing>
+</DrawingImage>
+"@)
+    $icon.Freeze()
+    $icon
+}
+
+function Save-MotWIcon {
+    param([string]$Directory)
+    $image = Get-MotWIcon
+    $sizes = 16,20,24,32,40,48,64,96,128,256
+    $buffer = [IO.MemoryStream]::new()
+    $writer = [IO.BinaryWriter]::new($buffer)
+    try {
+        # ICO header, then a 16-byte directory entry for each PNG frame.
+        $writer.Write([uint16]0)
+        $writer.Write([uint16]1)
+        $writer.Write([uint16]$sizes.Count)
+        $offset = 6 + 16 * $sizes.Count
+        foreach ($size in $sizes) {
+            $visual = [Windows.Media.DrawingVisual]::new()
+            $context = $visual.RenderOpen()
+            try { $context.DrawImage($image,[Windows.Rect]::new(0,0,$size,$size)) }
+            finally { $context.Close() }
+            $bitmap = [Windows.Media.Imaging.RenderTargetBitmap]::new($size,$size,96,96,[Windows.Media.PixelFormats]::Pbgra32)
+            $bitmap.Render($visual)
+            $png = [Windows.Media.Imaging.PngBitmapEncoder]::new()
+            $png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
+            $entry = $buffer.Position
+            $buffer.Position = $offset
+            $png.Save($buffer)
+            $end = $buffer.Position
+            $buffer.Position = $entry
+            # The ICO format encodes 256 pixels as zero.
+            $writer.Write([byte]($size % 256))
+            $writer.Write([byte]($size % 256))
+            $writer.Write([uint16]0)
+            $writer.Write([uint16]1)
+            $writer.Write([uint16]32)
+            $writer.Write([uint32]($end - $offset))
+            $writer.Write([uint32]$offset)
+            $offset = $end
+        }
+        $bytes = $buffer.ToArray()
+    } finally { $writer.Dispose() }
+
+    $null = [IO.Directory]::CreateDirectory($Directory)
+    $path = Join-Path $Directory 'MotW-Remover-shield-v1.ico'
+    if ([IO.File]::Exists($path)) {
+        if (![Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($path),$bytes)) {
+            throw 'The existing MotW icon differs. Move it aside and try again.'
+        }
+    } else {
+        $file = [IO.File]::Open($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+        try { $file.Write($bytes,0,$bytes.Length) } finally { $file.Dispose() }
+    }
+    $path
+}
+
 function Install-MotWShortcut {
     <#
     .SYNOPSIS
@@ -21,25 +103,43 @@ function Install-MotWShortcut {
     $desktop = [Environment]::GetFolderPath('DesktopDirectory')
     if (!$desktop -or !(Test-Path -LiteralPath $script:MotWEntry -PathType Leaf)) { throw 'Desktop or application unavailable.' }
     $link = Join-Path $desktop 'MotW Remover.lnk'
-    if (Test-Path -LiteralPath $link) { throw 'A MotW Remover shortcut already exists.' }
-    if ($PSCmdlet.ShouldProcess($link,'Create desktop shortcut')) {
-        $shell = New-Object -ComObject WScript.Shell
-        try {
-            $shortcut = $shell.CreateShortcut($link)
-            $shortcut.TargetPath = $target
-            $shortcut.WorkingDirectory = $env:SystemRoot
-            if ($script:MotWEntry.EndsWith('.ps1')) {
-                $shortcut.Arguments = '-NoProfile -STA -File "' + $script:MotWEntry + '"'
-            } else {
-                $quoted = $script:MotWEntry.Replace("'","''")
-                $shortcut.Arguments = "-NoProfile -STA -Command `"Import-Module -Name '$quoted' -ErrorAction Stop; MotWRemover\Start-MotWRemover`""
+    if ($PSCmdlet.ShouldProcess($link,'Create desktop shortcut or refresh its icon')) {
+        $local = [Environment]::GetFolderPath('LocalApplicationData')
+        if (!$local) { throw 'Local application folder unavailable.' }
+        Set-MotWShortcut -Link $link -Target $target -IconDirectory (Join-Path $local 'MotWRemover') -Confirm:$false
+    }
+}
+
+function Set-MotWShortcut {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$Link,[string]$Target,[string]$IconDirectory)
+    if (!$PSCmdlet.ShouldProcess($Link,'Save the MotW Remover shortcut and icon')) { return }
+    if ($script:MotWEntry.EndsWith('.ps1')) {
+        $arguments = '-NoProfile -STA -File "' + $script:MotWEntry + '"'
+    } else {
+        $quoted = $script:MotWEntry.Replace("'","''")
+        $arguments = "-NoProfile -STA -Command `"Import-Module -Name '$quoted' -ErrorAction Stop; MotWRemover\Start-MotWRemover`""
+    }
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $null
+    try {
+        $exists = Test-Path -LiteralPath $Link
+        $shortcut = $shell.CreateShortcut($Link)
+        if ($exists) {
+            if ($shortcut.TargetPath -ne $Target -or $shortcut.Arguments -cne $arguments) {
+                throw 'A shortcut for a different installation already exists. Rename it before adding this one.'
             }
-            $shortcut.Save()
-            $link
-        } finally {
-            if ($shortcut) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shortcut) }
-            [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
+        } else {
+            $shortcut.TargetPath = $Target
+            $shortcut.WorkingDirectory = $env:SystemRoot
+            $shortcut.Arguments = $arguments
         }
+        $shortcut.IconLocation = (Save-MotWIcon -Directory $IconDirectory) + ',0'
+        $shortcut.Save()
+        $Link
+    } finally {
+        if ($shortcut) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shortcut) }
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
     }
 }
 
@@ -122,6 +222,8 @@ function Get-MotWWindow {
   <SolidColorBrush x:Key="Muted" Color="#465C73"/>
   <SolidColorBrush x:Key="Accent" Color="#075EB7"/>
   <SolidColorBrush x:Key="Pale" Color="#E5F1FF"/>
+  <SolidColorBrush x:Key="ErrorInk" Color="#B4232D"/>
+  <SolidColorBrush x:Key="ErrorSurface" Color="#FDE8EA"/>
   <SolidColorBrush x:Key="Alert" Color="#FFF0CD"/>
   <SolidColorBrush x:Key="AlertInk" Color="#764200"/>
   <Style TargetType="Button">
@@ -173,6 +275,14 @@ function Get-MotWWindow {
    </Style.Triggers>
   </Style>
   <Style x:Key="Clip" TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/></Style>
+  <Style x:Key="FileStatus" TargetType="TextBlock" BasedOn="{StaticResource Clip}">
+   <Style.Triggers>
+    <DataTrigger Binding="{Binding HasError}" Value="True">
+     <Setter Property="Foreground" Value="{DynamicResource ErrorInk}"/>
+     <Setter Property="FontWeight" Value="SemiBold"/>
+    </DataTrigger>
+   </Style.Triggers>
+  </Style>
  </Window.Resources>
  <Grid Margin="24,16,24,20">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -231,14 +341,14 @@ function Get-MotWWindow {
        </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
        <DataGridTextColumn Header="File path" Width="*" MinWidth="184" Binding="{Binding RelativePath}" ElementStyle="{StaticResource Clip}"/>
        <DataGridTextColumn Header="Type" Width="70" Binding="{Binding Extension}" ElementStyle="{StaticResource Clip}"/>
-       <DataGridTemplateColumn Header="Safety" Width="186" SortMemberPath="Risk"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <DataGridTemplateColumn Header="File category" Width="198" SortMemberPath="Risk"><DataGridTemplateColumn.CellTemplate><DataTemplate>
         <Border Background="{Binding Tint}" HorizontalAlignment="Left" CornerRadius="5" Padding="8,3">
          <TextBlock Text="{Binding Badge}" Foreground="{Binding Tone}" FontSize="12" FontWeight="SemiBold"/>
         </Border>
        </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
        <DataGridTextColumn Header="Source domain" Width="165" Binding="{Binding SourceDomain}" ElementStyle="{StaticResource Clip}"/>
        <DataGridTextColumn Header="Size" Width="92" Binding="{Binding DisplaySize}" SortMemberPath="Bytes"/>
-       <DataGridTextColumn Header="Status" Width="134" Binding="{Binding Status}" ElementStyle="{StaticResource Clip}"/>
+       <DataGridTextColumn Header="Status" Width="Auto" MinWidth="176" MaxWidth="270" Binding="{Binding Status}" ElementStyle="{StaticResource FileStatus}"/>
       </DataGrid.Columns>
      </DataGrid>
      <TextBlock Name="Empty" Text="Scan to review files marked by Windows." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,34,0,0"/>
@@ -258,26 +368,31 @@ function Get-MotWWindow {
 </Window>
 '@
     $window = [Windows.Markup.XamlReader]::Parse($xaml)
+    $window.Icon = Get-MotWIcon
     $area = [Windows.SystemParameters]::WorkArea
     $window.MinWidth = [Math]::Min($window.MinWidth,$area.Width)
     $window.MinHeight = [Math]::Min($window.MinHeight,$area.Height)
     $window.Width = [Math]::Min($window.Width,$area.Width)
     $window.Height = [Math]::Min($window.Height,$area.Height)
     if ([Windows.SystemParameters]::HighContrast) {
-        foreach ($name in 'Canvas','Surface','Alert','Pale') { $window.Resources[$name] = [Windows.SystemColors]::WindowBrush }
-        foreach ($name in 'Ink','Muted','AlertInk','Line','Accent') { $window.Resources[$name] = [Windows.SystemColors]::WindowTextBrush }
+        foreach ($name in 'Canvas','Surface','Alert','Pale','ErrorSurface') { $window.Resources[$name] = [Windows.SystemColors]::WindowBrush }
+        foreach ($name in 'Ink','Muted','AlertInk','Line','Accent','ErrorInk') { $window.Resources[$name] = [Windows.SystemColors]::WindowTextBrush }
     }
     $window.FindName('Version').Text = 'v' + ([version]$script:MotWVersion).ToString(2)
     foreach ($name in 'banner.jpg','logo.jpg') {
         $image = Join-Path $script:MotWHome $name
         if (!(Test-Path -LiteralPath $image -PathType Leaf)) { continue }
         try {
-            $bitmap = [Windows.Media.Imaging.BitmapImage]::new()
-            $bitmap.BeginInit()
-            $bitmap.CacheOption = 'OnLoad'
-            $bitmap.UriSource = [uri]$image
-            $bitmap.EndInit()
-            $bitmap.Freeze()
+            $stream = [IO.File]::OpenRead($image)
+            try {
+                $bitmap = [Windows.Media.Imaging.BitmapImage]::new()
+                $bitmap.BeginInit()
+                $bitmap.CacheOption = 'OnLoad'
+                $bitmap.DecodePixelWidth = 256
+                $bitmap.StreamSource = $stream
+                $bitmap.EndInit()
+                $bitmap.Freeze()
+            } finally { $stream.Dispose() }
             $brand = $window.FindName('Brand')
             $brand.Source = $bitmap
             if ($name -eq 'banner.jpg') { $brand.Parent.Width = 128 }
@@ -291,11 +406,13 @@ function Get-MotWWindow {
 
 function Get-MotWWorkerCode {
     param([switch]$Desktop)
-    $names = @('Test-MotWProtectedPath','Get-MotWTarget','Get-MotWRiskClassification','ConvertFrom-ZoneIdentifier',
-        'Get-MotWRecord','Write-MotWLog','Get-MotWFile','Unblock-MotWFile')
+    $names = @('Test-MotWProtectedPath','Initialize-MotWNative','Get-MotWItemState','Get-MotWTarget','Get-MotWRiskClassification','ConvertFrom-ZoneIdentifier',
+        'Get-MotWRecord','Open-MotWLog','Write-MotWLogEntry','Write-MotWLog','Get-MotWFile',
+        'Get-MotWFailure','Invoke-MotWReviewedFile','Unblock-MotWFile')
     if ($Desktop) {
-        $names += 'Get-MotWWorkerCode','Get-MotWBinary','Install-MotWShortcut','Select-MotWFolder','Get-MotWWindow',
-            'Show-MotWWindow','Initialize-MotWRow','Show-MotWReview','Invoke-MotWTask','Show-MotWTarget'
+        $names += 'Get-MotWWorkerCode','Get-MotWBinary','Get-MotWIcon','Save-MotWIcon','Set-MotWShortcut','Install-MotWShortcut','Select-MotWFolder','Get-MotWWindow',
+            'Show-MotWWindow','Initialize-MotWRow','Show-MotWReview','Invoke-MotWTask','Show-MotWTarget',
+            'Show-MotWStatus','Show-MotWResult','Request-MotWConfirmation'
     }
     # Only known function definitions cross the runspace boundary. Inputs are passed as parameters.
     $definitions = foreach ($name in $names) {
@@ -308,7 +425,7 @@ function Get-MotWWorkerCode {
 function Initialize-MotWRow {
     param($Row)
     $badge,$tone,$tint = switch ($Row.Risk) {
-        Standard { 'Safe Document / Media'; '#126244'; '#DFF5EB' }
+        Standard { 'Standard document / media'; '#126244'; '#DFF5EB' }
         Archive { 'Archive (Caution)'; '#7D4800'; '#FFF0CD' }
         default { 'High-Risk (Protected)'; '#9D2538'; '#FDE7EB' }
     }
@@ -318,10 +435,34 @@ function Initialize-MotWRow {
     }
     $size = if ($Row.Bytes -ge 1MB) { '{0:N1} MB' -f ($Row.Bytes/1MB) }
         elseif ($Row.Bytes -ge 1KB) { '{0:N1} KB' -f ($Row.Bytes/1KB) } else { "$($Row.Bytes) B" }
+    $failed = $Row.Status -like 'Failed -*'
     $Row | Add-Member -NotePropertyMembers @{
-        Selected=($Row.Risk -eq 'Standard'); Available=$true; Badge=$badge; Tone=$tone; Tint=$tint; DisplaySize=$size
+        Selected=(!$failed -and $Row.Risk -eq 'Standard'); Available=(!$failed); HasError=$failed; Badge=$badge; Tone=$tone; Tint=$tint; DisplaySize=$size
     }
-    if ($Row.Risk -ne 'Standard') { $Row.Status = 'Protected' }
+    if (!$failed -and $Row.Risk -ne 'Standard') { $Row.Status = 'Protected' }
+}
+
+function Show-MotWStatus {
+    param($Ui,[string]$Message,[switch]$IsError)
+    $ink = if ($IsError) { 'ErrorInk' } else { 'Muted' }
+    $Ui.Status.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty,$ink)
+    $Ui.Status.FontWeight = if ($IsError) { 'SemiBold' } else { 'Normal' }
+    $Ui.Status.Text = $Message
+}
+
+function Show-MotWResult {
+    param($Ui,[object[]]$Records)
+    $done = 0
+    $hasErrors = $false
+    foreach ($r in $Records) {
+        $r.Selected = $false
+        $r.Available = $false
+        $r.HasError = $r.Status -like 'Failed -*' -or $r.Status -eq 'Changed - rescan' -or $r.Status -eq 'Skipped - log failed'
+        if ($r.HasError) { $hasErrors = $true }
+        if ($r.Status -eq 'Unblocked') { $done++ }
+    }
+    Show-MotWStatus $Ui "Unblocked $done of $($Records.Count) selected files. Review the status column before rescanning." -IsError:$hasErrors
+    $Ui.Review.Items.Refresh()
 }
 
 function Show-MotWReview {
@@ -332,8 +473,19 @@ function Show-MotWReview {
     $Ui.Apply.IsEnabled = $selected.Count -gt 0 -and !$Ui.Job
     $Ui.Export.IsEnabled = $Ui.Rows.Count -gt 0 -and !$Ui.Job
     $Ui.Explore.IsEnabled = $Ui.Paths.Count -gt 0 -and !$Ui.Job
-    $Ui['Count'].Text = "$($Ui.Rows.Count) marked   /   $($selected.Count) selected"
+    $completed = @($Ui.Rows | Where-Object ReportType -eq 'Action').Count
+    $label = if ($completed) { 'reviewed' } else { 'marked' }
+    $Ui['Count'].Text = "$($Ui.Rows.Count) $label   /   $($selected.Count) selected"
     $Ui.Empty.Visibility = if ($Ui.Rows.Count) { 'Collapsed' } else { 'Visible' }
+    if ($Ui.Blocked) {
+        $Ui.Warning.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'ErrorSurface')
+        $Ui.Notice.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty,'ErrorInk')
+        $Ui.Notice.Text = $Ui.Blocked
+        $Ui.Warning.Visibility = 'Visible'
+        return
+    }
+    $Ui.Warning.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'Alert')
+    $Ui.Notice.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty,'AlertInk')
     $Ui.Warning.Visibility = if ($protected.Count -or !$Ui.Protect.IsChecked) { 'Visible' } else { 'Collapsed' }
     $Ui.Notice.Text = if ($protected.Count) {
         "$($protected.Count) protected file(s) selected. Programs can run code. Extracted files may lose internet warnings. Verify each source first."
@@ -348,7 +500,8 @@ function Show-MotWTarget {
     $Ui.Updating = $true
     $Ui.Target.Text = $Paths -join ' | '
     $Ui.Updating = $false
-    $Ui.Status.Text = "Scan up to $($Ui.Limit) files. Scanning does not change files."
+    $Ui.Blocked = $null
+    Show-MotWStatus $Ui "Scan up to $($Ui.Limit) files. Scanning does not change files."
     $Ui.Empty.Text = 'Scan to review files marked by Windows.'
     Show-MotWReview $Ui
 }
@@ -360,17 +513,17 @@ function Invoke-MotWTask {
     $Ui.Fixing = $Selected.Count -gt 0
     if (!$Ui.Fixing) {
         Show-MotWTarget $Ui $Ui.Paths
-        if (!$Ui.Paths.Count) { $Ui.Status.Text = 'Choose a file or folder first.'; return }
+        if (!$Ui.Paths.Count) { Show-MotWStatus $Ui 'Choose a file or folder first.' -IsError; return }
     }
     $ps = [PowerShell]::Create()
     try {
         [void]$ps.AddScript($Ui.Code).AddStatement()
         if ($Ui.Fixing) {
-            $Ui.Status.Text = 'Checking the reviewed files and removing their marks...'
+            Show-MotWStatus $Ui 'Checking the reviewed files and removing their marks...'
             [void]$ps.AddCommand('Unblock-MotWFile').AddParameter('Path',[string[]]$Selected.Path).
                 AddParameter('Reviewed',$Selected).AddParameter('IncludeHighRisk',$true).AddParameter('Confirm',$false)
         } else {
-            $Ui.Status.Text = 'Scanning for Zone.Identifier streams...'
+            Show-MotWStatus $Ui 'Scanning for Zone.Identifier streams...'
             [void]$ps.AddCommand('Get-MotWFile').AddParameter('Path',[string[]]$Ui.Paths)
         }
         [void]$ps.AddParameter('MaxFiles',$Ui.Limit).AddParameter('ErrorAction','Stop')
@@ -383,8 +536,13 @@ function Invoke-MotWTask {
     } catch {
         $ps.Dispose()
         $Ui.Job = $null
-        $Ui.Status.Text = "Could not start operation. $($_.Exception.Message)"
+        Show-MotWStatus $Ui "Could not start operation. $($_.Exception.Message)" -IsError
     }
+}
+
+function Request-MotWConfirmation {
+    param($Owner,[string]$Question,[string]$Title)
+    [Windows.MessageBox]::Show($Owner,$Question,$Title,'YesNo','Warning','No') -eq 'Yes'
 }
 
 function Show-MotWWindow {
@@ -404,26 +562,36 @@ function Show-MotWWindow {
             $records = @($ui.Job.EndInvoke($ui.Handle))
             if ($ui.Job.HadErrors) { throw $ui.Job.Streams.Error[0] }
             if ($ui.Fixing) {
-                foreach ($r in $records) { $r.Selected = $false; $r.Available = $false }
-                $done = @($records | Where-Object Status -eq 'Unblocked').Count
-                $ui.Status.Text = "Unblocked $done of $($records.Count) selected files. Review the status column before rescanning."
-                $ui.Review.Items.Refresh()
+                Show-MotWResult $ui $records
             } else {
                 foreach ($r in $records) { Initialize-MotWRow $r }
                 $ui.Rows = $records
                 $ui.Review.ItemsSource = $records
                 $ui.Empty.Text = 'No marked files found in the scanned items.'
-                $ui.Status.Text = "Scan complete. Review every selected file. File type does not establish trust."
+                $errorsFound = @($records | Where-Object HasError).Count
+                if ($errorsFound) {
+                    Show-MotWStatus $ui "Scan complete. Cannot verify $errorsFound file(s). Review their status before rescanning." -IsError
+                } else {
+                    Show-MotWStatus $ui "Scan complete. Review every selected file. File type does not establish trust."
+                }
             }
-            if ($ui.Job.Streams.Warning.Count) { $ui.Status.Text += ' Some linked or protected items were skipped.' }
-            if ($ui.Log) {
-                try { Write-MotWLog $records $ui.Log; $ui.Log = $null }
-                catch { $ui.Status.Text += ' Log not saved. Export to a new CSV file.' }
+            if ($ui.Job.Streams.Warning.Count) { $ui.Status.Text += ' ' + ($ui.Job.Streams.Warning.Message -join ' ') }
+            if ($ui.Log -and !$ui.Fixing) {
+                try { Write-MotWLog $records $ui.Log }
+                catch { Show-MotWStatus $ui ($ui.Status.Text + ' Scan log not saved. Export to a new CSV file.') -IsError }
+                finally { $ui.Log = $null }
             }
         } catch {
-            $ui.Status.Text = $_.Exception.GetBaseException().Message
-            if ($ui.Fixing) { $ui.Status.Text += ' Rescan before retrying.' }
-            else { $ui.Empty.Text = 'Choose another location and scan again.' }
+            $message = $_.Exception.GetBaseException().Message
+            if ($ui.Fixing) { $message += ' Rescan before retrying.' }
+            else {
+                $ui.Empty.Text = 'Choose another location and scan again.'
+                if ($message -match 'Protected location|Scan limit|Linked files') {
+                    $ui.Blocked = $message
+                    $message = 'No files changed.'
+                }
+            }
+            Show-MotWStatus $ui $message -IsError
         } finally {
             $ui.Job.Dispose()
             $ui.Job = $null
@@ -431,11 +599,6 @@ function Show-MotWWindow {
             $ui.Progress.Visibility = 'Collapsed'
             $ui.Targets.IsEnabled = $ui.Review.IsEnabled = $ui.Shortcut.IsEnabled = $window.AllowDrop = $true
             Show-MotWReview $ui
-            if ($ui.Status.Text -match 'Protected location|Scan limit|Linked files') {
-                $ui.Warning.Visibility = 'Visible'
-                $ui.Notice.Text = $ui.Status.Text
-                $ui.Status.Text = 'No files changed.'
-            }
             if ($ui.Closing) { $window.Close() }
         }
     })
@@ -443,7 +606,7 @@ function Show-MotWWindow {
         if ($ui.Job) {
             $_.Cancel = $true
             $ui.Closing = $true
-            $ui.Status.Text = 'Waiting for the current operation to finish before closing...'
+            Show-MotWStatus $ui 'Waiting for the current operation to finish before closing...'
         }
     })
     $ui.Target.Add_TextChanged({
@@ -451,7 +614,9 @@ function Show-MotWWindow {
             $ui.Paths = @($ui.Target.Text.Split('|') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
             $ui.Rows = @()
             $ui.Review.ItemsSource = $null
-            $ui.Status.Text = 'Scan the new location to review marked files.'
+            $ui.Blocked = $null
+            $ui.Empty.Text = 'Scan to review files marked by Windows.'
+            Show-MotWStatus $ui 'Scan the new location to review marked files.'
             Show-MotWReview $ui
         }
     })
@@ -466,7 +631,7 @@ function Show-MotWWindow {
         try {
             $folder = Select-MotWFolder $window
             if ($folder) { Show-MotWTarget $ui @($folder) }
-        } catch { $ui.Status.Text = 'Folder picker unavailable. Enter an absolute path or drop a folder.' }
+        } catch { Show-MotWStatus $ui 'Folder picker unavailable. Enter an absolute path or drop a folder.' -IsError }
     })
     $ui.Files.Add_Click({
         $dialog = [Microsoft.Win32.OpenFileDialog]::new()
@@ -497,16 +662,18 @@ function Show-MotWWindow {
         $box = $_.OriginalSource
         if ($box -isnot [Windows.Controls.CheckBox]) { return }
         $r = $box.DataContext
-        $r.Selected = [bool]$box.IsChecked
-        Show-MotWReview $ui
+        if (!$r.Available -or $ui.Job) { return }
+        $choice = [bool]$box.IsChecked
         if ($r.Risk -ne 'Standard') {
-            if ($r.Selected) {
+            if ($choice) {
                 $reason = if ($r.Risk -eq 'Archive') { 'Extracted files may lose internet warnings.' } else { 'This file may run code.' }
                 $question = "$($r.Path)`n`n$reason Select this file only if you trust it and its source."
-                $r.Selected = [Windows.MessageBox]::Show($window,$question,'Select protected file?','YesNo','Warning','No') -eq 'Yes'
+                $choice = Request-MotWConfirmation $window $question 'Select protected file?'
             }
-            $r.Status = if ($r.Selected) { 'Review' } elseif ($ui.Protect.IsChecked) { 'Protected' } else { 'Marked' }
+            $r.Status = if ($choice) { 'Review' } elseif ($ui.Protect.IsChecked) { 'Protected' } else { 'Marked' }
         }
+        $r.Selected = $choice
+        $box.SetCurrentValue([Windows.Controls.Primitives.ToggleButton]::IsCheckedProperty,$choice)
         $ui.Review.Items.Refresh()
         Show-MotWReview $ui
     })
@@ -515,29 +682,32 @@ function Show-MotWWindow {
         if (!$selected.Count) { return }
         $question = "Remove the Mark of the Web from $($selected.Count) selected file(s)?`n`nWindows may show fewer warnings. Continue only if you trust every selected file."
         if ($selected | Where-Object Risk -ne 'Standard') { $question += "`n`nIncludes protected files or archives." }
-        if ([Windows.MessageBox]::Show($window,$question,'Confirm unblock','YesNo','Warning','No') -eq 'Yes') {
+        if (Request-MotWConfirmation $window $question 'Confirm unblock') {
             Invoke-MotWTask $ui $selected
+        } else {
+            Show-MotWStatus $ui 'Cancelled. No files changed.'
         }
     })
     $ui.Export.Add_Click({
         $dialog = [Microsoft.Win32.SaveFileDialog]::new()
         $dialog.Filter = 'CSV log (*.csv)|*.csv'
-        $dialog.FileName = 'MotW-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.csv'
+        $kind = if ($ui.Rows | Where-Object ReportType -eq 'Action') { 'Results' } else { 'Scan' }
+        $dialog.FileName = "MotW-$kind-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.csv'
         if ($dialog.ShowDialog($window)) {
-            try { Write-MotWLog $ui.Rows $dialog.FileName; $ui.Status.Text = 'Audit saved to ' + $dialog.FileName }
-            catch { $ui.Status.Text = 'Could not save log. Choose a new writable CSV path.' }
+            try { Write-MotWLog $ui.Rows $dialog.FileName; Show-MotWStatus $ui ('Audit saved to ' + $dialog.FileName) }
+            catch { Show-MotWStatus $ui 'Could not save log. Choose a new writable CSV path.' -IsError }
         }
     })
     $ui.Shortcut.Add_Click({
-        try { $ui.Status.Text = 'Shortcut created at ' + (Install-MotWShortcut -ErrorAction Stop) }
-        catch { $ui.Status.Text = $_.Exception.Message }
+        try { Show-MotWStatus $ui ('Desktop shortcut ready at ' + (Install-MotWShortcut -ErrorAction Stop)) }
+        catch { Show-MotWStatus $ui $_.Exception.Message -IsError }
     })
     $ui.Explore.Add_Click({
         try {
             $item = Get-MotWTarget $ui.Paths[0]
             $dir = if ($item.PSIsContainer) { $item.FullName } else { $item.DirectoryName }
             Start-Process -FilePath (Get-MotWBinary Explorer) -ArgumentList ('"' + $dir + '"') -ErrorAction Stop
-        } catch { $ui.Status.Text = $_.Exception.Message }
+        } catch { Show-MotWStatus $ui $_.Exception.Message -IsError }
     })
     Show-MotWTarget $ui $Path
     if ($Ready) { & $Ready $ui }

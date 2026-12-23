@@ -8,6 +8,6 @@ if ($Tag -and $Tag -cne "v$($manifest.Version)") { throw "Tag $Tag does not matc
 $info = Test-ScriptFileInfo -LiteralPath (Join-Path $root 'MotW-Remover.ps1')
 if ($info.Version -ne $manifest.Version.ToString()) { throw 'Script metadata mismatch' }
 Import-Module Pester -RequiredVersion 5.7.1 -Force
-$result = Invoke-Pester -Path (Join-Path $root 'tests/MotWRemover.Tests.ps1') -PassThru
+$result = Invoke-Pester -Path (Join-Path $root 'tests') -PassThru
 if ($result.Result -ne 'Passed' -or !$result.PassedCount) { throw 'Pester failed' }
 & (Join-Path $root 'tests/Test-NTFS.ps1')

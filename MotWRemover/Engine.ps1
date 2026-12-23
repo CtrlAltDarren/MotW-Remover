@@ -49,6 +49,100 @@ function Test-MotWProtectedPath {
     } catch { return $true }
 }
 
+function Get-MotWItemState {
+    param([IO.FileSystemInfo]$Item)
+    # Offline, recall on open, or recall on data access. Never request hydration.
+    if ([int]$Item.Attributes -band 0x441000) { return 'Unavailable' }
+    if (!($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return 'Local' }
+
+    Initialize-MotWNative
+    [MotW.CloudFile]::State($Item.FullName)
+}
+
+function Initialize-MotWNative {
+    if (!('MotW.CloudFile' -as [type])) {
+        Add-Type -ErrorAction Stop -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace MotW {
+    public static class CloudFile {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AttributeTag { public uint Attributes, Tag; }
+
+        [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+        private static extern SafeFileHandle CreateFileW(string name, uint access, uint share,
+            IntPtr security, uint disposition, uint flags, IntPtr template);
+
+        [DllImport("kernel32.dll", ExactSpelling=true)]
+        private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass,
+            out AttributeTag info, uint size);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FileId { public ulong Volume, Low, High; }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Standard { public long Allocated, Length; public uint Links; public byte Pending, Directory; }
+
+        [DllImport("kernel32.dll", EntryPoint="GetFileInformationByHandleEx", ExactSpelling=true)]
+        private static extern bool QueryId(SafeFileHandle file, int kind, out FileId id, uint size);
+        [DllImport("kernel32.dll", EntryPoint="GetFileInformationByHandleEx", ExactSpelling=true)]
+        private static extern bool QueryStandard(SafeFileHandle file, int kind, out Standard data, uint size);
+        [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+        private static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, System.Text.StringBuilder path,
+            uint size, uint flags);
+
+        // Read attributes only. At confirmation, deny concurrent writes and renames
+        // of the primary file until the existing PowerShell operation has finished.
+        public static SafeFileHandle Open(string path, bool protect) {
+            const uint ReadAttributes = 0x80, ShareRead = 1, ShareAll = 7, OpenReparsePoint = 0x00200000;
+            return CreateFileW(path, ReadAttributes, protect ? ShareRead : ShareAll, IntPtr.Zero,
+                3, OpenReparsePoint, IntPtr.Zero);
+        }
+
+        public static string Identity(SafeFileHandle file, string path) {
+            const int FileIdInfo = 18, FileStandardInfo = 1, FileAttributeTagInfo = 9;
+            FileId id;
+            Standard data;
+            AttributeTag attr;
+            if (file.IsInvalid ||
+                !QueryId(file, FileIdInfo, out id, (uint)Marshal.SizeOf(typeof(FileId))) ||
+                !QueryStandard(file, FileStandardInfo, out data, (uint)Marshal.SizeOf(typeof(Standard))) ||
+                !GetFileInformationByHandleEx(file, FileAttributeTagInfo, out attr, (uint)Marshal.SizeOf(typeof(AttributeTag))) ||
+                (id.Low == 0 && id.High == 0) || data.Links != 1 || data.Pending != 0 || data.Directory != 0 ||
+                (attr.Attributes & 0x441000u) != 0 || (attr.Tag != 0 && !IsCloudTag(attr.Tag))) return null;
+            var actual = new System.Text.StringBuilder(path.Length + 16);
+            uint length = GetFinalPathNameByHandleW(file, actual, (uint)actual.Capacity, 0);
+            string expected = path.StartsWith(@"\\") ? @"\\?\UNC\" + path.Substring(2) : @"\\?\" + path;
+            if (length == 0 || length >= actual.Capacity ||
+                !String.Equals(actual.ToString(), expected, StringComparison.OrdinalIgnoreCase)) return null;
+            return id.Volume.ToString("X16") + id.High.ToString("X16") + id.Low.ToString("X16");
+        }
+
+        public static bool IsCloudTag(uint tag) {
+            // Only IO_REPARSE_TAG_CLOUD and CLOUD_1 through CLOUD_F (MS-FSCC).
+            return (tag & 0xFFFF0FFFu) == 0x9000001Au;
+        }
+
+        public static string State(string path) {
+            const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+            const int FileAttributeTagInfo = 9;
+            // Query metadata on the reparse point itself, without following the target.
+            using (var file = CreateFileW(path, 0, 7, IntPtr.Zero, 3,
+                                           BackupSemantics | OpenReparsePoint, IntPtr.Zero)) {
+                AttributeTag info;
+                if (file.IsInvalid || !GetFileInformationByHandleEx(file, FileAttributeTagInfo,
+                        out info, (uint)Marshal.SizeOf(typeof(AttributeTag)))) return "Unknown";
+                if (!IsCloudTag(info.Tag)) return "Linked";
+                return (info.Attributes & 0x441000u) == 0 ? "Local" : "Unavailable";
+            }
+        }
+    }
+}
+"@
+    }
+}
+
 function Get-MotWTarget {
     param([string]$Path)
     if ($Path -notmatch '^(?:[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)' -or (Test-MotWProtectedPath $Path)) {
@@ -58,19 +152,34 @@ function Get-MotWTarget {
     if ($item.PSProvider.Name -ne 'FileSystem' -or (Test-MotWProtectedPath $item.FullName)) { throw 'Protected location.' }
     $ancestor = $item
     while ($ancestor) {
-        if ($ancestor.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked files and folders are protected.' }
+        switch (Get-MotWItemState $ancestor) {
+            'Local' { }
+            'Unavailable' { throw 'Online-only item. Make it available on this device in File Explorer, then scan again.' }
+            'Linked' { throw 'Linked files and folders are protected. Choose the original location instead.' }
+            default { throw 'Could not verify this location. Choose a local file or folder.' }
+        }
         if ($ancestor -is [IO.FileInfo]) { $ancestor = $ancestor.Directory } else { $ancestor = $ancestor.Parent }
     }
     return $item
 }
 
 function Get-MotWRecord {
-    param([IO.FileInfo]$File, [string]$RelativePath)
-    $streams = @(Get-Item -LiteralPath $File.FullName -Stream * -ErrorAction Stop)
-    $zone = $streams | Where-Object Stream -eq 'Zone.Identifier' | Select-Object -First 1
+    param([IO.FileInfo]$File, [string]$RelativePath, [Microsoft.Win32.SafeHandles.SafeFileHandle]$Guard)
+    $zone = $null
+    foreach ($stream in (Get-Item -LiteralPath $File.FullName -Force -Stream * -ErrorAction Stop)) {
+        if ($stream.Stream -eq 'Zone.Identifier') { $zone = $stream; break }
+    }
     if (!$zone) { return }
     if ($zone.Length -gt 65536) { throw 'Oversized zone metadata.' }
-    $metadata = ConvertFrom-ZoneIdentifier (Get-Content -LiteralPath $File.FullName -Stream Zone.Identifier -Raw -ErrorAction Stop)
+    if ($Guard) {
+        $identity = [MotW.CloudFile]::Identity($Guard,$File.FullName)
+    } else {
+        Initialize-MotWNative
+        $handle = [MotW.CloudFile]::Open($File.FullName,$false)
+        try { $identity = [MotW.CloudFile]::Identity($handle,$File.FullName) }
+        finally { $handle.Dispose() }
+    }
+    $metadata = ConvertFrom-ZoneIdentifier (Get-Content -LiteralPath $File.FullName -Force -Stream Zone.Identifier -Raw -ErrorAction Stop)
     [pscustomobject]@{
         Path = $File.FullName
         RelativePath = $RelativePath
@@ -80,27 +189,49 @@ function Get-MotWRecord {
         SourceDomain = $metadata.SourceDomain
         Bytes = $File.Length
         ModifiedUtc = $File.LastWriteTimeUtc.Ticks
-        Status = 'Marked'
+        ReviewId = $identity
+        ReportType = 'Scan'
+        Status = if ($identity) { 'Marked' } else { 'Failed - cannot verify identity' }
     }
+}
+
+function Open-MotWLog {
+    param([string]$LogPath)
+    if ([IO.Path]::GetExtension($LogPath) -ne '.csv' -or $LogPath -match '^.:.*:|^(?![A-Za-z]:).*:') {
+        throw 'Choose a new .csv file.'
+    }
+    $stream = $writer = $null
+    try {
+        $dest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LogPath)
+        $stream = [IO.File]::Open($dest,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+        $writer = [IO.StreamWriter]::new($stream,[Text.UTF8Encoding]::new($true))
+        $writer.WriteLine('"TimestampUtc","ReportType","Path","Extension","Risk","ZoneId","SourceDomain","Bytes","Status"')
+        $writer.Flush()
+        $writer
+    } catch {
+        if ($stream) { $stream.Dispose() }
+        throw 'Cannot create the audit log. Choose a new CSV name in a writable folder.'
+    }
+}
+
+function Write-MotWLogEntry {
+    param([IO.TextWriter]$Writer,$Row)
+    # Quote every column and omit raw zone URLs and internal identifiers.
+    $values = @([datetime]::UtcNow.ToString('o'),$Row.ReportType,$Row.Path,$Row.Extension,
+        $Row.Risk,$Row.ZoneId,$Row.SourceDomain,$Row.Bytes,$Row.Status)
+    for ($i = 0; $i -lt $values.Count; $i++) {
+        $values[$i] = '"' + ([string]$values[$i]).Replace('"','""') + '"'
+    }
+    $Writer.WriteLine(($values -join ','))
 }
 
 function Write-MotWLog {
     param([object[]]$Rows,[string]$LogPath)
     if (!$LogPath) { return }
-    if ([IO.Path]::GetExtension($LogPath) -ne '.csv' -or $LogPath -match '^.:.*:|^(?![A-Za-z]:).*:') { throw 'Choose a new .csv file.' }
-    $utc = [datetime]::UtcNow.ToString('o')
-    $format = @{}
-    if ($PSVersionTable.PSVersion.Major -lt 6) { $format.NoTypeInformation = $true }
-    $csv = @($Rows | Select-Object @{n='TimestampUtc';e={$utc}},Path,Extension,Risk,ZoneId,SourceDomain,Bytes,Status |
-        ConvertTo-Csv @format)
-    if (!$csv.Count) { $csv = @('"TimestampUtc","Path","Extension","Risk","ZoneId","SourceDomain","Bytes","Status"') }
-    # Never replace a selected document or an earlier audit.
-    $dest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LogPath)
-    $stream = [IO.File]::Open($dest,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+    $writer = Open-MotWLog $LogPath
     try {
-        $writer = [IO.StreamWriter]::new($stream,[Text.UTF8Encoding]::new($true))
-        try { foreach ($line in $csv) { $writer.WriteLine($line) } } finally { $writer.Dispose() }
-    } finally { $stream.Dispose() }
+        foreach ($row in $Rows) { Write-MotWLogEntry $writer $row }
+    } finally { $writer.Dispose() }
 }
 
 function Get-MotWFile {
@@ -119,10 +250,13 @@ function Get-MotWFile {
     $queue = [Collections.Generic.Queue[object]]::new()
     $files = [Collections.Generic.List[object]]::new()
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $unreadable = 0
+    $unavailable = 0
+    $protected = 0
     foreach ($p in $Path) {
         $item = Get-MotWTarget $p
         $base = if ($item.PSIsContainer) { $item.FullName.TrimEnd('\') } else { $item.DirectoryName.TrimEnd('\') }
-        $queue.Enqueue(@{Item=$item; Base=$base})
+        $queue.Enqueue(@{Item=$item; Base=$base; Explicit=$true})
     }
     while ($queue.Count) {
         $next = $queue.Dequeue()
@@ -130,8 +264,11 @@ function Get-MotWFile {
         if (!$seen.Add($item.FullName)) { continue }
         if ($item.PSIsContainer) {
             Get-ChildItem -LiteralPath $item.FullName -Force -ErrorAction Stop | ForEach-Object {
-                if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint -or (Test-MotWProtectedPath $_.FullName)) {
-                    Write-Warning 'Skipped a protected or linked item.'
+                $state = Get-MotWItemState $_
+                if ($state -eq 'Unavailable') {
+                    $unavailable++
+                } elseif ($state -ne 'Local' -or (Test-MotWProtectedPath $_.FullName)) {
+                    $protected++
                 } elseif ($_.PSIsContainer) {
                     $queue.Enqueue(@{Item=$_; Base=$next.Base})
                 } elseif ($seen.Add($_.FullName)) {
@@ -142,13 +279,64 @@ function Get-MotWFile {
         } else { $files.Add($next) }
         if ($files.Count -gt $MaxFiles) { throw "Scan limit exceeded ($MaxFiles files). Choose a smaller folder." }
     }
+    if ($protected) { Write-Warning "Skipped $protected linked, protected or unverified item(s)." }
+    if ($unavailable) {
+        Write-Warning "Skipped $unavailable online-only item(s). Make them available on this device to include them."
+    }
     $rows = @(foreach ($candidate in $files) {
         $file = $candidate.Item
         $relative = if ($Path.Count -gt 1) { $file.FullName } else { $file.FullName.Substring($candidate.Base.Length + 1) }
-        Get-MotWRecord $file $relative
+        try {
+            Get-MotWRecord $file $relative
+        } catch [IO.IOException], [UnauthorizedAccessException], [Management.Automation.ItemNotFoundException] {
+            if ($candidate.Explicit) { throw }
+            $unreadable++
+        }
     })
+    if ($unreadable) { Write-Warning "Skipped $unreadable unreadable file(s). Check access and scan again." }
     Write-MotWLog $rows $LogPath
     $rows
+}
+
+function Get-MotWFailure {
+    param([Management.Automation.ErrorRecord]$Record)
+    $cause = $Record.Exception.GetBaseException()
+    if ($cause -is [UnauthorizedAccessException] -or $Record.CategoryInfo.Category -eq 'PermissionDenied') {
+        return 'Failed - access denied'
+    }
+    if ($cause -is [IO.FileNotFoundException] -or $cause -is [IO.DirectoryNotFoundException] -or
+        $Record.CategoryInfo.Category -eq 'ObjectNotFound') { return 'Failed - missing file' }
+    if ($cause -is [IO.IOException]) { return 'Failed - file in use or unreadable' }
+    'Failed - could not verify file'
+}
+
+function Invoke-MotWReviewedFile {
+    param($Row)
+    if (!$Row.ReviewId) { return 'Failed - cannot verify identity' }
+    $guard = $null
+    try {
+        $file = Get-MotWTarget $Row.Path
+        if ($file.PSIsContainer -or $file.FullName -cne $Row.Path) { return 'Changed - rescan' }
+        Initialize-MotWNative
+        $guard = [MotW.CloudFile]::Open($file.FullName,$true)
+        if ($guard.IsInvalid) { return 'Failed - locked or inaccessible' }
+        $file.Refresh()
+        $current = Get-MotWRecord $file $Row.RelativePath $guard
+        if (!$current -or !$current.ReviewId -or $current.ReviewId -cne $Row.ReviewId -or
+            $current.ModifiedUtc -ne $Row.ModifiedUtc -or $current.Bytes -ne $Row.Bytes -or
+            $current.SourceDomain -ne $Row.SourceDomain -or $current.ZoneId -ne $Row.ZoneId -or
+            $current.Risk -ne $Row.Risk) { return 'Changed - rescan' }
+
+        Unblock-File -LiteralPath $file.FullName -ErrorAction Stop -Confirm:$false
+        try {
+            if (Get-MotWRecord $file $Row.RelativePath $guard) { return 'Failed - mark still present' }
+        } catch { return 'Failed - verify result by rescanning' }
+        'Unblocked'
+    } catch {
+        Get-MotWFailure $_
+    } finally {
+        if ($guard) { $guard.Dispose() }
+    }
 }
 
 function Unblock-MotWFile {
@@ -166,31 +354,50 @@ function Unblock-MotWFile {
         [string]$LogPath,
         [Parameter(DontShow)][object[]]$Reviewed
     )
-    $rows = @(Get-MotWFile -Path $Path -MaxFiles $MaxFiles)
-    $index = @{}
-    foreach ($row in $rows) { $index[$row.Path] = $row }
-    if ($Reviewed) { $rows = $Reviewed }
-    foreach ($row in $rows) {
-        $current = $index[$row.Path]
-        if (!$current -or $current.ModifiedUtc -ne $row.ModifiedUtc -or $current.Bytes -ne $row.Bytes -or
-            $current.SourceDomain -ne $row.SourceDomain -or $current.ZoneId -ne $row.ZoneId -or $current.Risk -ne $row.Risk) {
-            $row.Status = 'Changed - rescan'
-        } elseif ($current.Risk -ne 'Standard' -and !$IncludeHighRisk) {
-            $row.Status = 'Protected'
-        } elseif ($PSCmdlet.ShouldProcess($current.Path, "Remove Mark of the Web ($($current.Risk))")) {
-            try {
-                $file = Get-MotWTarget $current.Path
-                if ($file.PSIsContainer -or $file.LastWriteTimeUtc.Ticks -ne $current.ModifiedUtc -or $file.Length -ne $current.Bytes) {
-                    throw 'File changed.'
-                }
-                Unblock-File -LiteralPath $file.FullName -ErrorAction Stop -Confirm:$false
-                if (Get-MotWRecord $file $current.RelativePath) { throw 'Zone stream still exists.' }
-                $row.Status = 'Unblocked'
-            } catch {
-                $row.Status = 'Failed - ' + $_.Exception.GetType().Name
-            }
-        } else { $row.Status = 'Skipped' }
+    if ($PSBoundParameters.ContainsKey('Reviewed')) {
+        # The desktop submits only the individual paths from the confirmed selection.
+        $allowed = [Collections.Generic.HashSet[string]]::new([string[]]$Path,[StringComparer]::OrdinalIgnoreCase)
+        if ($Reviewed.Count -gt $MaxFiles) { throw "Scan limit exceeded ($MaxFiles files)." }
+        foreach ($row in $Reviewed) {
+            if (!$allowed.Remove($row.Path)) { throw 'Selection changed. Scan again.' }
+        }
+        $rows = @($Reviewed)
+    } else {
+        $rows = @(Get-MotWFile -Path $Path -MaxFiles $MaxFiles)
     }
-    if ($LogPath -and !$WhatIfPreference) { Write-MotWLog $rows $LogPath }
+    $writer = $null
+    $interrupted = $false
+    if ($LogPath -and !$WhatIfPreference) { $writer = Open-MotWLog $LogPath }
+    try {
+        foreach ($row in $rows) {
+            $row.ReportType = if ($WhatIfPreference) { 'Preview' } else { 'Action' }
+            if ($interrupted) {
+                $row.Status = 'Skipped - log failed'
+            } elseif (!$row.ReviewId) {
+                $row.Status = 'Failed - cannot verify identity'
+            } elseif ($row.Risk -ne 'Standard' -and !$IncludeHighRisk) {
+                $row.Status = 'Protected'
+            } elseif ($PSCmdlet.ShouldProcess($row.Path, "Remove Mark of the Web ($($row.Risk))")) {
+                $row.Status = Invoke-MotWReviewedFile $row
+            } elseif ($WhatIfPreference) {
+                $row.Status = 'Preview - no changes'
+            } else { $row.Status = 'Skipped - cancelled' }
+
+            if ($writer -and !$interrupted) {
+                try {
+                    Write-MotWLogEntry $writer $row
+                    $writer.Flush()
+                } catch { $interrupted = $true }
+            }
+        }
+    } finally {
+        if ($writer) {
+            try { $writer.Dispose() } catch { $interrupted = $true }
+        }
+    }
+    if ($interrupted) {
+        foreach ($row in $rows) { $row | Add-Member -NotePropertyName LogIncomplete -NotePropertyValue $true -Force }
+        Write-Warning 'Audit log incomplete. Processing stopped. Save the returned results to a new CSV before retrying.'
+    }
     $rows
 }
