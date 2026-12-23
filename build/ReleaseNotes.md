@@ -1,21 +1,25 @@
-## Open MotW Remover in PowerShell
+## Open MotW Remover on Windows 10 or 11
 
-Review downloaded files on Windows 10 or 11. Only unblock files you trust. Removing Mark of the Web reduces Windows protections.
+The steps below download and check the app for you. You can skip **Assets**.
 
-**PowerShell Gallery** — Check for `MotWRemover` {{VERSION}} in the [Gallery](https://www.powershellgallery.com/packages?q=MotWRemover) before using the Gallery instructions below. The PowerShell quick start works independently of Gallery publication.
+1. Open **Start**, type **Windows PowerShell** and press **Enter**.
+2. Select **Show startup commands** below. Review the commands, then click the **Copy** icon in the top right of the box.
+3. In PowerShell, press **Ctrl + V**, then **Enter**. MotW Remover will open in its own window.
 
-### Start the desktop app now
+<details>
+<summary><strong>Show startup commands</strong></summary>
 
-Open **Windows PowerShell 5.1** or **PowerShell 7** on Windows. Copy the whole block into the same window. It downloads the official module ZIP into a new temporary folder, checks its SHA-256 hash, then opens the app. No administrator access, GitHub CLI or previous downloads are required. Follow your organisation’s script policy.
+These commands download v{{VERSION}} to a temporary folder, check the download and open the app. No administrator access is needed.
 
 ```powershell
 $url = 'https://github.com/CtrlAltDarren/MotW-Remover/releases/download/v{{VERSION}}/MotWRemover-v{{VERSION}}-Module.zip'
-$expected = '{{ZIP_SHA256}}'
+$expected = 'SHA256:{{ZIP_SHA256}}'
 $folder = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
 $null = New-Item -ItemType Directory -Path $folder -ErrorAction Stop
 $zip = Join-Path $folder 'MotWRemover.zip'
 Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -ErrorAction Stop
-if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq $expected) {
+$digest = Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop
+if ("$($digest.Algorithm):$($digest.Hash)" -eq $expected) {
     Expand-Archive -LiteralPath $zip -DestinationPath $folder -ErrorAction Stop
     Import-Module (Join-Path $folder 'MotWRemover\MotWRemover.psd1') -ErrorAction Stop
     Start-MotWRemover
@@ -24,37 +28,60 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq $expected) {
 }
 ```
 
-To reopen the app in the same session, run `Start-MotWRemover`. This temporary copy is for one session. For a permanent shortcut, keep the extracted module in a stable folder before creating the shortcut.
+If your organisation blocks scripts, ask your IT team for help. To reopen the app in the same PowerShell window, type `Start-MotWRemover` and press **Enter**.
+
+</details>
+
+## Review your files
+
+Drag your files or folder into the app and select **Scan**. Scanning leaves your files unchanged.
+
+**Only unblock files you trust.** Unblocking reduces Windows security warnings. Untick any files you’re unsure about, then select **Unblock Selected Files** and confirm.
+
+[See a screenshot](https://github.com/CtrlAltDarren/MotW-Remover#review-files) · [Get help](https://ctrlaltdarren.github.io/MotW-Remover/#faq)
 
 <details>
-<summary>Install from PowerShell Gallery once this version is published</summary>
+<summary>Manual downloads and verification</summary>
 
-Check that the listing is published by CtrlAltDarren and links to this repository before installing. In a new PowerShell session, run the following commands.
+Choose **one** download. The source code archives are for developers.
+
+- [Standalone PowerShell script](https://github.com/CtrlAltDarren/MotW-Remover/releases/download/v{{VERSION}}/MotW-Remover.ps1) — a single file that opens the app.
+- [PowerShell module ZIP](https://github.com/CtrlAltDarren/MotW-Remover/releases/download/v{{VERSION}}/MotWRemover-v{{VERSION}}-Module.zip) — the desktop app and PowerShell commands.
+
+Before running either file, compare its SHA-256 hash with its entry in [SHA256SUMS.txt](https://github.com/CtrlAltDarren/MotW-Remover/releases/download/v{{VERSION}}/SHA256SUMS.txt). Open PowerShell in the download folder and run the line for your file. Stop if the values differ.
 
 ```powershell
-Install-Module -Name MotWRemover -RequiredVersion {{VERSION}} -Repository PSGallery -Scope CurrentUser -ErrorAction Stop
-Import-Module -Name MotWRemover -RequiredVersion {{VERSION}} -ErrorAction Stop
+Get-FileHash -LiteralPath .\MotW-Remover.ps1 -Algorithm SHA256
+Get-FileHash -LiteralPath .\MotWRemover-v{{VERSION}}-Module.zip -Algorithm SHA256
+```
+
+**For the script**, run `.\MotW-Remover.ps1` in that folder.
+
+**For the ZIP**, choose **Extract All** and keep the extracted folder. Open PowerShell in the folder that contains the `MotWRemover` folder, then run both lines.
+
+```powershell
+Import-Module .\MotWRemover\MotWRemover.psd1 -ErrorAction Stop
 Start-MotWRemover
 ```
+
+Select **Add Desktop Shortcut** in the app if you want to open it again later. Keep the script or extracted folder in place.
 
 </details>
 
 <details>
-<summary>Optional administrator verification with GitHub CLI</summary>
+<summary>For administrators — verify the GitHub build</summary>
 
-Install [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login`. Open PowerShell in an empty folder and download the release assets before verifying their provenance.
+With [GitHub CLI](https://cli.github.com/) installed and signed in, open PowerShell in an empty folder. These commands download the release files and check that GitHub built them from this repository.
 
 ```powershell
 gh release download v{{VERSION}} --repo CtrlAltDarren/MotW-Remover
 gh attestation verify .\MotWRemover-v{{VERSION}}-Module.zip --repo CtrlAltDarren/MotW-Remover
-gh attestation verify .\MotW-Remover.ps1 --owner CtrlAltDarren
+gh attestation verify .\MotW-Remover.ps1 --repo CtrlAltDarren/MotW-Remover
 gh attestation verify .\SHA256SUMS.txt --repo CtrlAltDarren/MotW-Remover
 Get-Content -LiteralPath .\SHA256SUMS.txt
 Get-FileHash -LiteralPath .\MotW-Remover.ps1, .\MotWRemover-v{{VERSION}}-Module.zip -Algorithm SHA256
 ```
 
-Check that each verification succeeds and both hashes match the corresponding entries in `SHA256SUMS.txt`. Stop on any mismatch. To use the standalone script after verification, run `.\MotW-Remover.ps1` from that folder.
+Stop if any check fails or either hash differs from its entry in `SHA256SUMS.txt`.
 
 </details>
-
-[File review, audit commands and FAQ](https://github.com/CtrlAltDarren/MotW-Remover#readme)
