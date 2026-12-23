@@ -13,22 +13,13 @@ Review and bulk unblock **trusted PDF and Office downloads** when Mark of the We
 
 ## Install and open
 
-**PowerShell Gallery** — `MotWRemover` 2.0.0 is pending publication. The module is available now from the [verified GitHub release](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0). Use Windows PowerShell 5.1 or PowerShell 7 on Windows 10 or 11 with NTFS.
+Use Windows 10 or 11 with NTFS and Windows PowerShell 5.1 or PowerShell 7. No administrator access is needed.
 
-### Open the app now
+1. Open **Start**, type **Windows PowerShell** and press **Enter**.
+2. On the [v2.0.0 release page](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0), select **Show startup commands**. Review the commands and click the **Copy** icon.
+3. Paste into PowerShell with **Ctrl + V** and press **Enter**. The commands download the app, verify it and open the review window.
 
-[Open the PowerShell quick start](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0) and copy the first block into PowerShell. It downloads the module ZIP, verifies its SHA-256 hash and opens the desktop app. No elevation or GitHub CLI is required. Use the app only where local script policy permits it.
-
-### Keep a local copy
-
-Download the **module ZIP** from [Assets](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0). Verify it using the release instructions, then extract it to a permanent folder. Open PowerShell **in the folder containing the extracted `MotWRemover` directory** and run the following commands.
-
-```powershell
-Import-Module .\MotWRemover\MotWRemover.psd1 -ErrorAction Stop
-Start-MotWRemover
-```
-
-For the single-file version, verify `MotW-Remover.ps1` and run `.\MotW-Remover.ps1` from its folder. The [release notes](https://github.com/CtrlAltDarren/MotW-Remover/releases/tag/v2.0.0) include optional GitHub CLI provenance checks and the installation commands for when Gallery publication completes.
+For a permanent copy, expand **Manual downloads and verification** on the release page. After opening that copy, select **Add Desktop Shortcut** and keep the downloaded script or extracted folder in place. If your organisation blocks scripts, ask your IT team for help.
 
 ## Review files
 
