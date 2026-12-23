@@ -72,7 +72,7 @@ jobs:
         run: |
           Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Repository PSGallery -Force
           ./build/Analyze.ps1
-      - uses: github/codeql-action/upload-sarif@1ae25a2e63a270ed588caaa7e9f2d4e9e29179c2 # v4
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         if: always() && hashFiles('powershell.sarif') != ''
         with:
           sarif_file: powershell.sarif
@@ -88,7 +88,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: microsoft/DevSkim-Action@4b5047945a44163b94642a1cecc0d93a3f428cc6 # v1.0.16
-      - uses: github/codeql-action/upload-sarif@1ae25a2e63a270ed588caaa7e9f2d4e9e29179c2 # v4
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: devskim-results.sarif
           category: DevSkim
