@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotW Remover | Review Windows 11 PDF and Office preview blocks</title>
+<meta name="description" content="Check Mark of the Web on downloaded Windows files, review source domains and unblock trusted PDFs and Office documents with WPF or PowerShell.">
+<link rel="canonical" href="https://ctrlaltdarren.github.io/MotW-Remover/">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "MotW Remover",
+      "operatingSystem": "Windows 10, Windows 11",
+      "applicationCategory": "UtilitiesApplication",
+      "softwareVersion": "2.0.0",
+      "downloadUrl": "https://github.com/CtrlAltDarren/MotW-Remover/releases/latest",
+      "url": "https://ctrlaltdarren.github.io/MotW-Remover/",
+      "license": "https://github.com/CtrlAltDarren/MotW-Remover/blob/main/LICENSE",
+      "offers": {
+        "@type": "Offer",
+        "price": 0,
+        "priceCurrency": "USD"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Why does File Explorer say “The file you are attempting to preview could harm your computer”?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Windows can disable previews for internet downloads and files on an Internet Zone share. For a trusted local file, check Properties for Unblock. You may need to sign out and back in. A missing PDF preview handler or a share policy can still prevent a preview."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What does “This file came from another computer and might be blocked” mean?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Windows recorded the file’s origin. Check the sender and contents before removing the mark. Leave unfamiliar files marked. For a single trusted file, use Properties → Unblock → Apply."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Will this fix Office Protected View blocks?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Removing the internet mark may help with a trusted download. Office can still enforce Protected View because of its location, file validation, attachments or administrator policy. Leave those protections enabled."
+          }
+        }
+      ]
+    }
+  ]
+}</script>
+<style>
+:root{--ink:#182c43;--blue:#075eb7;--pale:#eef5fc;--paper:#fff;--muted:#415971}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,sans-serif}
+a{color:var(--blue);text-underline-offset:4px}a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid #bd5700;outline-offset:4px}
+nav,section,footer{width:min(1180px,90%);margin:auto}nav,footer{display:flex;align-items:center;gap:24px;padding:22px 0}
+nav a{font-weight:600;text-decoration:none}nav a:hover{text-decoration:underline}
+strong{margin-right:auto;display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.5px}
+header{background:var(--pale)}section{display:grid;grid-template-columns: .86fr 1.3fr;align-items:center;gap:6%;padding:clamp(42px,6vw,88px) 0}
+h1,h2{font-weight:650;line-height:1.08;letter-spacing:-.045em;margin:0;text-wrap:balance}h1{font-size:clamp(40px,4.4vw,66px)}h2{font-size:clamp(30px,3vw,42px)}
+p{color:var(--muted);max-width:65ch}header p{font-size:19px;margin:24px 0}
+.cta{background:var(--blue);color:white;text-decoration:none;display:inline-block;padding:13px 21px;border-radius:7px;font-weight:600}.cta:hover{background:#084883}
+small{display:block;color:var(--muted);margin-top:14px}figure{margin:0;min-width:0}
+img{width:100%;height:auto;display:block;border-radius:10px;box-shadow:0 16px 38px #153c6321;border:1px solid #bdd1e6}
+figcaption{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-top:20px}
+button{cursor:pointer;background:none;border:none;border-bottom:3px solid transparent;color:var(--muted);font:600 14px "Segoe UI",system-ui;padding:7px 0}
+button[aria-pressed=true],button:hover{color:var(--blue);border-color:var(--blue)}
+main section{align-items:start}main section+section,footer{border-top:1px solid #ccd9e7}details{padding:14px 0}summary{cursor:pointer;font-weight:600}
+pre{padding:22px;background:var(--ink);color:white;overflow:auto;border-radius:8px;font:15px/1.7 Consolas,monospace}section>div{min-width:0}
+@media(max-width:850px){section{grid-template-columns:1fr;gap:26px}nav,footer,figcaption{gap:12px;flex-wrap:wrap}nav a{font-size:14px}strong{font-size:18px}header p{font-size:17px}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}}
+</style></head><body>
+<nav><strong><svg width="30" height="34" viewBox="0 0 42 46" aria-hidden="true"><path fill="#075eb7" d="M21 1L40 8V20Q40 36 21 45Q2 36 2 20V8Z"/><path fill="none" stroke="white" stroke-width="4" d="M11 22L18 29L31 15"/></svg>MotW Remover</strong>
+<a href="#faq">FAQ</a><a href="https://github.com/CtrlAltDarren/MotW-Remover">GitHub</a></nav>
+<header><section><div><h1>Review downloads before you unblock them</h1>
+<p>See which PDFs and Office files Windows has marked. Check the source, then remove Mark of the Web only from files you trust.</p>
+<a class="cta" href="https://github.com/CtrlAltDarren/MotW-Remover/releases/latest">Get MotW Remover 2.0</a>
+<small>Windows 10 and 11 · PowerShell 5.1 or 7+</small></div>
+<figure><a id="zoom" href="scan-results.png"><img id="view" src="scan-results.png" alt="Three standard documents selected with a ZIP and installer left protected" width="2240" height="1476"></a>
+<figcaption><button aria-pressed="true" data-src="scan-results.png" data-alt="Three standard documents selected with a ZIP and installer left protected">Scan results</button><button aria-pressed="false" data-src="high-risk-warning.png" data-alt="Amber warning when a protected archive is selected">Warning</button><button aria-pressed="false" data-src="unblocked-complete.png" data-alt="Three sample documents unblocked while the archive and installer remain protected">Results</button><button aria-pressed="false" data-src="protected-location.png" data-alt="Root drive scan blocked without changing files">Protected paths</button></figcaption></figure></section></header>
+<main><section><h2>Start with a read-only scan</h2><div>
+Install from <a href="https://www.powershellgallery.com/packages/MotWRemover">PowerShell Gallery</a> and open the desktop app.
+<pre>Install-Module MotWRemover -Scope CurrentUser
+Start-MotWRemover</pre>
+<p>Drop a folder or choose individual files. Review the selected rows before confirming. Unblocking reduces Windows protections. Even a familiar file type can contain harmful content.</p>
+<a href="https://github.com/CtrlAltDarren/MotW-Remover#readme">Verify the standalone script and explore audit commands</a></div></section>
+<section id="faq"><h2>Windows preview and Office warnings</h2><div>
+<details open><summary>Why does File Explorer say “The file you are attempting to preview could harm your computer”?</summary><p>Windows can disable previews for internet downloads and files on an Internet Zone share. For a trusted local file, check Properties for Unblock. You may need to sign out and back in. A missing PDF preview handler or a share policy can still prevent a preview.</p></details>
+<details><summary>What does “This file came from another computer and might be blocked” mean?</summary><p>Windows recorded the file’s origin. Check the sender and contents before removing the mark. Leave unfamiliar files marked. For a single trusted file, use Properties → Unblock → Apply.</p></details>
+<details><summary>Will this fix Office Protected View blocks?</summary><p>Removing the internet mark may help with a trusted download. Office can still enforce Protected View because of its location, file validation, attachments or administrator policy. Leave those protections enabled.</p></details>
+<p>See Microsoft’s guidance on <a href="https://support.microsoft.com/en-us/servicing/os/windows/docs/2025/10/file-explorer-automatically-disables-the-preview-feature-for-files-downloaded-from-the-internet">File Explorer previews</a> and <a href="https://support.microsoft.com/en-us/office/collab-files/what-is-protected-view">Protected View</a>.</p></div></section></main>
+<footer>CtrlAltDarren <a href="https://github.com/CtrlAltDarren/MotW-Remover/blob/main/LICENSE">MIT licence</a><a href="https://github.com/CtrlAltDarren/MotW-Remover/security">Security</a></footer>
+<script>
+const buttons = document.querySelectorAll('figcaption button');
+for (const button of buttons) button.addEventListener('click', () => {
+  for (const item of buttons) item.setAttribute('aria-pressed', item === button);
+  const image = document.getElementById('view');
+  document.getElementById('zoom').href = image.src = button.dataset.src;
+  image.alt = button.dataset.alt;
+});
+</script></body></html>

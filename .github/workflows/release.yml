@@ -1,0 +1,89 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gallery-release
+  cancel-in-progress: false
+jobs:
+  version:
+    runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: version
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne (git rev-parse origin/main)) { throw 'Release the current main commit only.' }
+          $tag = 'v' + (Import-PowerShellDataFile -LiteralPath ./MotWRemover/MotWRemover.psd1).ModuleVersion
+          if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -cne $tag) { throw 'Wrong tag' }
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_REF -ne 'refs/heads/main') { throw 'Dispatch from main only' }
+          if ((git tag --list $tag) -and (git rev-list -n 1 $tag) -ne (git rev-parse HEAD)) { throw 'Tag already targets another commit.' }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+  validate:
+    needs: version
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/ci.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+  release:
+    runs-on: windows-latest
+    needs: [version, validate]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Package verified sources
+        shell: pwsh
+        run: ./build/Package.ps1 -Tag $env:TAG
+      - name: Sign SLSA build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'dist/*'
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $existing = gh release list --limit 100 --json tagName | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw 'Cannot check releases' }
+          if ($env:TAG -notin $existing.tagName) {
+            $files = (Get-ChildItem -LiteralPath dist -File).FullName
+            gh release create $env:TAG @files --target $env:GITHUB_SHA --title "MotW Remover $env:TAG" --notes-file build/ReleaseNotes.md
+            if ($LASTEXITCODE) { throw 'GitHub release failed' }
+          }
+  gallery:
+    needs: [version, release]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish module to PowerShell Gallery
+        shell: pwsh
+        env:
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          if (!$env:PSGALLERY_API_KEY) { throw 'Missing PowerShell Gallery API key' }
+          $version = $env:TAG.Substring(1)
+          $existing = Find-Module -Name MotWRemover -RequiredVersion $version -Repository PSGallery -ErrorAction SilentlyContinue
+          if (!$existing) {
+            Publish-Module -Path ./MotWRemover -Repository PSGallery -NuGetApiKey $env:PSGALLERY_API_KEY -ErrorAction Stop
+          }

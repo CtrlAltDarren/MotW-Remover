@@ -1,0 +1,13 @@
+name: Feature request
+description: Suggest an improvement to file review or auditing.
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What task are you trying to complete?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change and safety considerations

@@ -1,92 +1,103 @@
-# 🛡️ Mark of the Web (MotW) Remover
+# MotW Remover for Windows 10 and 11
 
-A simple Windows tool for unblocking trusted downloaded files and restoring previews in **Windows File Explorer**.
+[![CI & Security](https://github.com/CtrlAltDarren/MotW-Remover/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDarren/MotW-Remover/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/CtrlAltDarren/MotW-Remover/badge)](https://scorecard.dev/viewer/?uri=github.com/CtrlAltDarren/MotW-Remover)
+[![GitHub Release](https://img.shields.io/github/v/release/CtrlAltDarren/MotW-Remover)](https://github.com/CtrlAltDarren/MotW-Remover/releases/latest)
+[![PSGallery Version](https://img.shields.io/powershellgallery/v/MotWRemover)](https://www.powershellgallery.com/packages/MotWRemover)
+[![PSGallery Downloads](https://img.shields.io/powershellgallery/dt/MotWRemover)](https://www.powershellgallery.com/packages/MotWRemover)
+![PowerShell 5.1 | 7+](https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-075eb7)
+![Platform Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-075eb7)
+[![MIT License](https://img.shields.io/github/license/CtrlAltDarren/MotW-Remover)](LICENSE)
 
-Windows adds **Mark of the Web (MotW)** metadata, also called `Zone.Identifier`, to files downloaded from the internet. This can block File Explorer previews and cause security prompts in Windows and Microsoft Office.
+Review and bulk unblock **trusted PDF and Office downloads** when Mark of the Web prevents Windows File Explorer Preview Pane from showing them. Use the WPF desktop app or PowerShell to see which files have a `Zone.Identifier` stream and export a CSV audit.
 
-MotW Remover finds these blocked files in a selected folder and safely unblocks the files you trust.
+**Removing the mark reduces protection.** Check the file and sender first. Neither a familiar extension nor a displayed source domain proves a file is safe. This tool does not scan for malware. Keep a backup if you need the original zone data.
 
-## 📋 Requirements
+## Install and open
 
-- Windows 10 or Windows 11
-- Windows PowerShell 5.1 (included with Windows)
-- No administrator permissions required
-- Access to the files you want to process
+Run in Windows PowerShell 5.1 or PowerShell 7 on Windows with NTFS. No elevation is required. Use an account with access to the target files.
 
-## ▶️ Run the Tool
+```powershell
+Install-Module -Name MotWRemover -Scope CurrentUser -Repository PSGallery
+Start-MotWRemover
+```
 
-1. Open the `MOTW Tool` folder.
-2. Double-click `Click-Me.bat`.
-3. Wait for the MotW Security Remover window to open.
+Alternatively, download [MotW-Remover.ps1 from GitHub Releases](https://github.com/CtrlAltDarren/MotW-Remover/releases/latest), verify it with GitHub CLI and compare the SHA-256 hash with the matching line in the verified checksums file.
 
-![Open the tool by clicking Click-Me](Images/OpenTool-1-ClickMe.png)
+```powershell
+gh attestation verify .\MotW-Remover.ps1 --owner CtrlAltDarren
+gh attestation verify .\SHA256SUMS.txt --repo CtrlAltDarren/MotW-Remover
+Get-FileHash -LiteralPath .\MotW-Remover.ps1 -Algorithm SHA256
+Get-Content -LiteralPath .\SHA256SUMS.txt
+```
 
-The launcher opens the MotW Security Remover window.
+Run `.\MotW-Remover.ps1` from PowerShell if your organisation permits it. For offline module use, verify the module ZIP in the same way, extract it, then run `Import-Module .\MotWRemover\MotWRemover.psd1`. The v1 batch launcher is retired.
 
-![MotW Remover launcher and application window](Images/OpenTool-1-SelectFolder.png)
+## Review files
 
-## 📊 1. Analyse Folder
+1. Drop files or a folder, choose a location or paste an absolute path. **Scan** reads the folder tree and checks the zone streams. No file changes occur during scanning.
+2. Check each selected file. Clear any you do not recognise. The source domain comes from optional, unverified metadata. A blank field means no usable domain was found.
+3. Choose **Unblock Selected Files** and confirm. Check each status and use **Export CSV Log** to save a new log. The tool uses `Unblock-File` and checks that the stream is gone. It does not open the files.
 
-Select the **1. Analyse Folder** button.
+![Three standard documents selected with a ZIP and installer left protected](Images/v2-scan-results.png)
 
-The tool looks through the selected folder and counts its files and subfolders. This makes sure the folder is not too large to process. **Nothing is changed in this step.**
+| Review label | Default | File types |
+| --- | --- | --- |
+| Safe Document / Media | Selected | PDF, DOCX, XLSX, PPTX, PNG, JPG, JPEG, TXT, CSV |
+| Archive (Caution) | Unchecked | ZIP, 7Z, RAR, CAB. Extracted files may lose internet warnings. |
+| High-Risk (Protected) | Unchecked | Programs, scripts, installers, shortcuts, disk images, compiled help, macro-enabled documents, misleading double extensions and unknown types |
 
-When the analysis is complete, the **2. Check Files** button becomes available.
+Protected files require separate confirmation. Turning protection back on clears protected selections. The examples use fictional paths and sources.
 
-![Step 1 folder analysis completed](Images/step-1.png)
+<details><summary>Warning</summary>
 
-## 🔍 2. Check Files
+![Amber warning when a protected archive is selected](Images/v2-high-risk-warning.png)
 
-Select the **2. Check Files** button.
+</details>
 
-The tool looks for files that Windows has marked as downloaded from the internet. The result shows how many marked files were found. **Nothing is removed or changed in this step.**
+<details><summary>Results</summary>
 
-If marked files are found, the **3. Fix Files** button becomes available.
+![Three sample documents unblocked while the archive and installer remain protected](Images/v2-unblocked-complete.png)
 
-![Step 2 file check completed](Images/step-2.png)
+</details>
 
-Review the number of marked files before continuing. This example found four.
+<details><summary>Protected paths</summary>
 
-## 🔓 3. Fix Files
+![Root drive scan blocked without changing files](Images/v2-protected-location.png)
 
-For files you trust, select the **3. Fix Files** button to unblock them.
+</details>
 
-The tool removes the internet security mark from the files found in Step 2. It does not change the contents of those files. The result shows how many files were successfully unblocked.
+## PowerShell and audit logs
 
-![Step 3 files successfully unblocked](Images/step-3.png)
+```powershell
+$folder = Join-Path $HOME 'Downloads'
+Get-MotWFile -Path $folder -MaxFiles 2000 -LogPath .\review.csv
+Unblock-MotWFile -Path (Join-Path $folder 'Report [1].pdf') -WhatIf
+Install-MotWShortcut -WhatIf
 
-You can now close the tool and try the files again. File previews that MotW was blocking may now appear in Windows File Explorer.
+.\MotW-Remover.ps1 -AuditOnly -Path $folder -LogPath .\inventory.csv
+.\MotW-Remover.ps1 -Cli -Path $folder -WhatIf
+```
 
-## 🛡️ Built-in Safety
+- `Get-MotWFile` lists marked files. `Unblock-MotWFile` prompts by default and skips archives and high-risk files unless explicitly included with `-IncludeHighRisk`. Use `-WhatIf` first. The standalone `-Cli` mode uses the same controls. `-AuditOnly` takes precedence over unblocking.
+- `Start-MotWRemover` opens the GUI. `Install-MotWShortcut` or the standalone `-CreateShortcut` creates a per-user shortcut. Keep the script or module at its original path. Optional `banner.jpg` or `logo.jpg` beside it replaces the shield.
+- The default limit is 2,000 files across the selection. `-MaxFiles` changes it. Root drives, UNC share roots, Windows, Program Files, ProgramData and bare profile roots are protected. Linked items may be skipped, including some cloud-backed files. Access errors can stop a scan. Avoid folders that others can change while you review them.
+- Use a new `.csv` path for each log. Logs contain UTC timestamps, full local paths, types, risk labels, zone IDs, source domains, sizes and results. Keep logs private. Raw URLs, query strings and fragments are omitted. In the GUI, `-LogPath` records the first completed scan. Export again for final results.
 
-- ✅ No administrator permissions are needed.
-- 🔍 Steps 1 and 2 only analyse and check files. They do not change anything.
-- 🎯 Step 3 processes only files identified during Step 2.
-- 💾 File contents stay unchanged; only the MotW metadata is removed.
-- 📁 Root drives such as `C:\` or `G:\` are protected from scanning. Select a folder inside the drive instead.
-- 📦 Folders are limited to 2,000 files to keep each run manageable.
-- 🔐 Files and folders that your account cannot access are safely skipped.
+## FAQ
 
-This message appears when a root drive is selected:
+### Why does File Explorer say “The file you are attempting to preview could harm your computer”?
 
-![Root-drive protection message](Images/root-drive.png)
+Windows can disable previews for internet downloads and files on an Internet Zone share. For a trusted local file, check Properties for Unblock. You may need to sign out and back in. A missing PDF preview handler or a share policy can still prevent a preview.
 
-## 🛠️ Information for IT Administrators
+### What does “This file came from another computer and might be blocked” mean?
 
-- Built with Windows Forms and Windows PowerShell 5.1.
-- Runs as the signed-in user and does not require administrator permissions.
-- Scans the selected folder and its subfolders, up to a limit of 2,000 files.
-- Analysis and checking are read-only operations.
-- Detects MotW through the NTFS `Zone.Identifier` data stream.
-- Uses `Unblock-File` only on files identified during the check.
-- Removes MotW metadata without changing the contents of the file.
-- Skips inaccessible items and continues processing the remaining files.
-- `Click-Me.bat` uses `-NoProfile -ExecutionPolicy Bypass` only for the launched process.
+Windows recorded the file’s origin. Check the sender and contents before removing the mark. Leave unfamiliar files marked. For a single trusted file, use Properties → Unblock → Apply.
 
-## 🎨 Optional Branding
+### Will this fix Office Protected View blocks?
 
-Add `banner.jpg` or `logo.jpg` to the `MOTW Tool` folder to customize the app. If neither file is present, the Windows shield is used.
+Removing the internet mark may help with a trusted download. Office can still enforce Protected View because of its location, file validation, attachments or administrator policy. Leave those protections enabled.
 
-## 📄 License
+Microsoft explains [File Explorer preview protection](https://support.microsoft.com/en-us/servicing/os/windows/docs/2025/10/file-explorer-automatically-disables-the-preview-feature-for-files-downloaded-from-the-internet) and [Office Protected View](https://support.microsoft.com/en-us/office/collab-files/what-is-protected-view).
 
-Released under the [MIT License](LICENSE).
+[Website](https://ctrlaltdarren.github.io/MotW-Remover/) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT licence](LICENSE)
