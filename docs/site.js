@@ -14,11 +14,11 @@ document.addEventListener('keydown', event => {
 document.documentElement.classList.add('js');
 
 for (const copy of document.querySelectorAll('.copy')) {
-  let reset;
+  const label = copy.querySelector('span');
+  copy.addEventListener('blur', () => { label.textContent = 'Copy'; });
   copy.addEventListener('click', async () => {
     const code = copy.closest('.code').querySelector('code');
-    const label = copy.querySelector('span');
-    clearTimeout(reset);
+    label.textContent = 'Copy';
     try {
       await navigator.clipboard.writeText(code.textContent);
       label.textContent = 'Copied';
@@ -30,7 +30,6 @@ for (const copy of document.querySelectorAll('.copy')) {
       selection.addRange(range);
       label.textContent = 'Selected · copy manually';
     }
-    reset = setTimeout(() => { label.textContent = 'Copy'; }, 3000);
   });
 }
 

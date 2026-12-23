@@ -173,12 +173,13 @@
    <details open id="quick"><summary>PowerShell quick start</summary>
     <p>Read the commands, then copy the full block into PowerShell if your organisation permits it. This downloads the release ZIP, verifies its SHA-256 hash and opens the desktop app from a temporary folder.</p>
     <div class="code"><div class="bar"><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9-1h7"/></svg>PowerShell</span><button type="button" class="copy"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 15V5a2 2 0 0 1 2-2h9"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>$url = 'https://github.com/CtrlAltDarren/MotW-Remover/releases/download/v2.0.0/MotWRemover-v2.0.0-Module.zip'
-$expected = '5f04dbe689f632a04d8eb1f649aec034fb7579a5775f72a559cafc38b8a3d090'
+$expected = 'SHA256:5f04dbe689f632a04d8eb1f649aec034fb7579a5775f72a559cafc38b8a3d090'
 $folder = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
 $null = New-Item -ItemType Directory -Path $folder -ErrorAction Stop
 $zip = Join-Path $folder 'MotWRemover.zip'
 Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -ErrorAction Stop
-if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq $expected) {
+$digest = Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop
+if ("$($digest.Algorithm):$($digest.Hash)" -eq $expected) {
     Expand-Archive -LiteralPath $zip -DestinationPath $folder -ErrorAction Stop
     Import-Module (Join-Path $folder 'MotWRemover\MotWRemover.psd1') -ErrorAction Stop
     Start-MotWRemover
@@ -191,8 +192,9 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq $expected) {
     <ol><li><a href="https://github.com/CtrlAltDarren/MotW-Remover/releases/download/v2.0.0/MotWRemover-v2.0.0-Module.zip">Download the v2.0.0 module ZIP</a> to a new folder. Open PowerShell in that folder.</li>
     <li>Check the ZIP against the published SHA-256 hash. These commands extract the module into a new folder only if it matches.</li></ol>
     <div class="code"><div class="bar"><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9-1h7"/></svg>PowerShell</span><button type="button" class="copy"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 15V5a2 2 0 0 1 2-2h9"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code>$zip = '.\MotWRemover-v2.0.0-Module.zip'
-$expected = '5f04dbe689f632a04d8eb1f649aec034fb7579a5775f72a559cafc38b8a3d090'
-if ((Get-FileHash -LiteralPath $zip).Hash -eq $expected) {
+$expected = 'SHA256:5f04dbe689f632a04d8eb1f649aec034fb7579a5775f72a559cafc38b8a3d090'
+$digest = Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop
+if ("$($digest.Algorithm):$($digest.Hash)" -eq $expected) {
     Expand-Archive -LiteralPath $zip -DestinationPath .\MotW-2.0.0 -ErrorAction Stop
     Import-Module .\MotW-2.0.0\MotWRemover\MotWRemover.psd1 -ErrorAction Stop
     Start-MotWRemover
